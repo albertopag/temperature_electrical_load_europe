@@ -1,0 +1,226 @@
+proxy:
+  enabled: true
+  http: "http://vip-users.proxy.edf.fr:3131"
+  https: "http://vip-users.proxy.edf.fr:3131"
+paths:
+  cities_dir: "input_cities"
+  cities_template: "cities_{country}.csv"
+  cache_weather_hourly: "cache_weather_hourly"
+  output_weather_hourly: "output_weather_hourly"
+  cache_weather_daily: "cache_weather_daily"
+  output_weather_daily: "output_weather_daily"
+  entsoe_load: "entsoe_load"
+  output_lollipop: "output_lollipop"
+  output_load: "entsoe_load_out"
+  output_reports: "output_reports"
+  storage_format: "parquet" # "parquet" or "pickle"
+
+countries:
+  # default: ["CO","AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE","ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IT", "NL", "NO", "PL", "PT", "RO", "RS", "SE", "SK", "BA", "LT", "LU", "LV","ME", "MK", "SI","TR"]
+  default: ["AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE","ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IT", "NL", "NO", "PL", "PT", "RO", "RS", "SE", "SK", "BA", "LT", "LU", "LV","ME", "MK", "SI","TR"]
+  # default: ["CO","FR", "IT"]
+  names:
+    CO: "Corsica"
+    IT: "Italy"
+    FR: "France"
+    DE: "Germany"
+    ES: "Spain"
+    AT: "Austria"
+    BE: "Belgium"
+    BG: "Bulgaria"
+    CZ: "Czech Republic"
+    GB: "United Kingdom"
+    GR: "Greece"
+    HU: "Hungary"
+    NL: "Netherlands"
+    NO: "Norway"
+    PL: "Poland"
+    PT: "Portugal"
+    RO: "Romania"
+    SE: "Sweden"
+    TR: "Turkey"
+    UA: "Ukraine"
+    CH: "Switzerland"
+    RS: "Serbia"
+    DK: "Denmark"
+    FI: "Finland"
+    SK: "Slovakia"
+    IE: "Ireland"
+    HR: "Croatia"
+    BA: "Bosnia and Herzegovina"
+    AL: "Albania"
+    CY: "Cyprus"
+    GE: "Georgia"
+    IS: "Iceland"
+    LT: "Lithuania"
+    LU: "Luxembourg"
+    LV: "Latvia"
+    MD: "Moldova"
+    ME: "Montenegro"
+    MK: "North Macedonia"
+    SI: "Slovenia"
+    XK: "Kosovo"
+
+  timezones:
+    CO: "Europe/Rome"
+    IT: "Europe/Rome"
+    FR: "Europe/Paris"
+    DE: "Europe/Berlin"
+    ES: "Europe/Madrid"
+    AT: "Europe/Vienna"
+    BE: "Europe/Brussels"
+    NL: "Europe/Amsterdam"
+    PL: "Europe/Warsaw"
+    PT: "Europe/Lisbon"
+    SE: "Europe/Stockholm"
+    NO: "Europe/Oslo"
+    CZ: "Europe/Prague"
+    HU: "Europe/Budapest"
+    RO: "Europe/Bucharest"
+    BG: "Europe/Sofia"
+    GR: "Europe/Athens"
+    GB: "Europe/London"
+    TR: "Europe/Istanbul"
+    UA: "Europe/Kyiv"
+    CH: "Europe/Zurich"
+    RS: "Europe/Belgrade"
+    DK: "Europe/Copenhagen"
+    FI: "Europe/Helsinki"
+    SK: "Europe/Bratislava"
+    IE: "Europe/Dublin"
+    HR: "Europe/Zagreb"
+    BA: "Europe/Sarajevo"
+    AL: "Europe/Tirane"
+    CY: "Asia/Nicosia"
+    GE: "Asia/Tbilisi"
+    IS: "Atlantic/Reykjavik"
+    LT: "Europe/Vilnius"
+    LU: "Europe/Luxembourg"
+    LV: "Europe/Riga"
+    MD: "Europe/Chisinau"
+    ME: "Europe/Podgorica"
+    MK: "Europe/Skopje"
+    SI: "Europe/Ljubljana"
+    XK: "Europe/Belgrade"
+
+weather:
+  hourly:
+    start: "2015-01-01"
+    end: "2026-10-18" # null defaults to today
+    n_stations: 3
+    radius_meters: 80000
+  daily:
+    start: "2000-01-01"
+    end: "2026-10-18"
+    n_stations: 3
+    radius_meters: 80000
+    min_cities: 5
+
+entsoe:
+  api_key: "032e54c1-c927-40b2-a710-1669620eb58e"
+  start: "2015-01-01"
+  end: "2027-01-01"
+  tz: "Europe/Brussels"
+
+load_plot:
+  unit: "GW" # "GW" or "MW"
+  resample: "h" # resample frequency for line rendering (e.g. "h"), null for native
+  peak_on_native: true
+  export_excel: false
+  export_csv: true
+  plot_individual: true   # Set to true to re-enable
+  x_range:
+    IT: ["2025-01-01", "2026-01-01"]
+    FR: ["2025-01-01", "2026-01-01"]
+    ES: ["2025-01-01", "2026-01-01"]
+    DE: ["2025-01-01", "2026-01-01"]
+  y_range:
+    IT: [15, 55]
+    DE: [30, 80]
+    FR: [20, 90]
+    ES: [15, 40]
+
+
+correlation:
+  hours: [15, 19]
+  periods:
+    "2015-2019": [2015, 2019]
+    "2021-2026": [2021, 2026]
+  min_points: 15
+  drop_august: true
+  print_scan: true
+  show_gradients: true
+  default_thresholds: [13.0, 23.0]
+
+country_thresholds_daily:
+  AT: [15.5, 19.5]
+  BA: [17.0, 22.0]
+  BE: [15.5, 19.5]
+  BG: [17.0, 23.0]
+  CH: [13.0, 24.0]
+  CO: [16.5, 22.0]
+  CZ: [13.5, 18.5]
+  DE: [15.5, 20.0]
+  DK: [15.0, 23.0]
+  EE: [15.0, 22.0]
+  ES: [16.0, 21.0]
+  FI: [14.0, 21.0]
+  FR: [15.0, 21.0]
+  GB: [16.0, 21.0]
+  GR: [16.0, 22.5]
+  HR: [15.0, 20.5]
+  HU: [17.0, 21.5]
+  IE: [13.5, 17.0]
+  IT: [15.0, 20.5]
+  LT: [12.5, 19.0]
+  LU: [11.0, 19.0]
+  LV: [16.0, 20.0]
+  ME: [17.0, 22.0]
+  MK: [17.0, 24.5]
+  NL: [15.0, 19.0]
+  NO: [15.0, 23.0]
+  PL: [14.5, 18.0]
+  PT: [16.5, 20.5]
+  RO: [14.5, 19.0]
+  RS: [18.5, 24.0]
+  SE: [15.0, 23.0]
+  SI: [15.0, 19.0]
+  SK: [16.0, 22.0]
+  TR: [14.5, 21.0]
+
+  geojson_url: "https://raw.githubusercontent.com/leakyMirror/map-of-europe/master/GeoJSON/europe.geojson"
+  geojson_file: "europe.geojson"
+
+visuals:
+  fonts:
+    title: "16pt"
+    axis_label: "12pt"
+    ticks: "11pt"
+    legend: "10pt"
+    legend_title: "11pt"
+    cbar_title: "13pt"
+    cbar_ticks: "12pt"
+    table_head: "13px"
+    table_cell: "13px"
+    caption: "12px"
+    select: "12px"
+    slider: "12px"
+    onplot_label: "12pt"
+    summary: "12px"
+  dimensions:
+    table_row_height: 30
+    plot_height: 470
+    plot_width: 920
+  colors:
+    background: "#faf9fb"
+    grid: "#dcdce4"
+    grid_minor: "#eeeef3"
+    primary_line: "#2166ac"
+    peak_span: "#b2182b"
+    regimes:
+      heating: "#b2182b"
+      cooling: "#2166ac"
+      deadband: "#b8b8b8"
+    gradients:
+      heating: "#000000"
+      cooling: "#000000"

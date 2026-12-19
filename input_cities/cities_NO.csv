@@ -1,0 +1,16 @@
+regione,capoluogo,popolazione_provincia,popolazione_regione,latitudine,longitudine
+Oslo,Oslo,700000,700000,59.9127,10.7461
+Akershus,Lillestrøm,90000,730000,59.956,11.0492
+Østfold,Fredrikstad,83000,300000,59.2181,10.9298
+Buskerud,Drammen,105000,270000,59.7439,10.2045
+Innlandet,Hamar,32000,370000,60.7945,11.068
+Vestfold,Tønsberg,57000,250000,59.2675,10.4076
+Telemark,Skien,56000,175000,59.2096,9.609
+Agder,Kristiansand,115000,310000,58.1467,7.9956
+Rogaland,Stavanger,145000,500000,58.9701,5.7333
+Vestland,Bergen,290000,640000,60.393,5.3242
+Møre og Romsdal,Molde,32000,270000,62.7375,7.1591
+Trøndelag,Trondheim,215000,480000,63.4305,10.3951
+Nordland,Bodø,53000,240000,67.2827,14.3751
+Troms,Tromsø,77000,170000,69.6489,18.9551
+Finnmark,Vadsø,6000,75000,70.0735,29.7494
