@@ -3,9 +3,9 @@
 Multi-Page Site Generator for Power Load & Weather Analytics Portal.
 
 Generates:
-  1. index.html      -> Project Landing Page & Article Guide (Overview, References, Routing)
+  1. index.html      -> Landing Page: Publication links, explainer, European & Country gateways
   2. europe.html     -> Dedicated Pan-European Maps, Cross-Country Rankings & Data Tables
-  3. countries.html  -> Dedicated Country-Specific Analytics & Profiles
+  3. countries.html  -> Dedicated Country-Specific Analytics & Profiles (with ?country= deep links)
   4. .nojekyll       -> Bypasses Jekyll on GitHub Pages
 """
 
@@ -80,21 +80,18 @@ def main():
     pan_european_json = json.dumps(pan_european_items, ensure_ascii=False)
     tables_json = json.dumps(tables, ensure_ascii=False)
 
-    html_content = f"""<!DOCTYPE html>
+    index_html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>European Power Load & Temperature Analytics Dashboard</title>
+  <title>European Power Load & Weather Sensitivity Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {{
       --bg: #f8fafc;
-      --sidebar-bg: #1e293b;
-      --sidebar-text: #e2e8f0;
-      --sidebar-hover: #334155;
       --accent: #2563eb;
       --accent-hover: #1d4ed8;
       --border: #e2e8f0;
@@ -106,20 +103,121 @@ def main():
       font-family: 'Inter', sans-serif;
       background-color: var(--bg);
       color: var(--text);
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
+      line-height: 1.5;
     }}
-    #sidebar {{
-      width: 320px;
-    .badge-tag {{
+    .hero {{
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      padding: 60px 24px;
+      text-align: center;
+    }}
+    .article-badge {{
       display: inline-block;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 11px;
+      background: rgba(37, 99, 235, 0.25);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      color: #93c5fd;
+      padding: 4px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
       font-weight: 600;
-      background: #e2e8f0;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 16px;
+    }}
+    .hero h1 {{
+      font-size: 32px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }}
+    .hero p {{
+      font-size: 16px;
+      color: #94a3b8;
+      max-width: 720px;
+      margin: 0 auto;
+    }}
+    .container {{
+      max-width: 1100px;
+      margin: -32px auto 48px;
+      padding: 0 20px;
+    }}
+    .gateways {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+    }}
+    .card {{
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }}
+    .card h2 {{
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }}
+    .card p {{
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }}
+    .card ul {{
+      list-style: none;
+      margin-bottom: 24px;
+    }}
+    .card ul li {{
+      font-size: 13px;
       color: #334155;
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }}
+    .card ul li::before {{
+      content: "•";
+      color: var(--accent);
+      font-size: 16px;
+    }}
+    .btn-action {{
+      display: block;
+      text-align: center;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: 4px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: background 0.15s;
+    }}
+    .btn-action:hover {{
+      background: var(--accent-hover);
+    }}
+    .details-box {{
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+      margin-bottom: 32px;
+    }}
+    .section-title {{
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }}
+    .grid-2 {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
     }}
     footer {{
       text-align: center;
@@ -726,252 +824,6 @@ def main():
     Path("countries.html").write_text(countries_html, encoding="utf-8")
     Path(".nojekyll").touch()
     print("Generated multi-page portal: index.html, europe.html, countries.html, .nojekyll")
-
-
-if __name__ == "__main__":
-    main()
-    }}
-    .brand span {{
-      background: var(--accent);
-      font-size: 11px;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }}
-    .filter-box {{
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
-    }}
-    .filter-box select, .filter-box input {{
-      width: 100%;
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #fff;
-      font-size: 13px;
-      outline: none;
-    }}
-    .nav-sections {{
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px 0;
-    }}
-    .nav-category {{
-      padding: 8px 16px 4px 16px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #94a3b8;
-    }}
-    .nav-item {{
-      padding: 9px 18px;
-      font-size: 13px;
-      color: var(--sidebar-text);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      transition: all 0.15s ease;
-    }}
-    .nav-item:hover {{
-      background: var(--sidebar-hover);
-      color: #ffffff;
-    }}
-    .nav-item.active {{
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
-    }}
-    .badge {{
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(255,255,255,0.15);
-    }}
-    #content {{
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
-    }}
-    .topbar {{
-      background: #ffffff;
-      border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 54px;
-    }}
-    .chart-title {{
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text);
-    }}
-    .top-actions {{
-      display: flex;
-      gap: 12px;
-    }}
-    .btn {{
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text);
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background 0.15s;
-    }}
-    .btn:hover {{ background: #e2e8f0; }}
-    .frame-container {{
-      flex: 1;
-      position: relative;
-      background: #faf9fb;
-    }}
-    iframe {{
-      width: 100%;
-      height: 100%;
-      border: none;
-    }}
-  </style>
-</head>
-<body>
-
-  <nav id="sidebar">
-    <div class="brand">
-      Temperature and Load in Europe <span>Article 2</span>
-    </div>
-
-    <div class="filter-box">
-      <label for="countrySelect" style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px; text-transform:uppercase; font-weight:600;">Select Country</label>
-      <select id="countrySelect" onchange="onCountryChange()"></select>
-    </div>
-
-    <div class="nav-sections" id="navSections"></div>
-  </nav>
-
-  <main id="content">
-    <header class="topbar">
-      <div class="chart-title" id="activeTitle">Loading visualization...</div>
-      <div class="top-actions">
-        <a id="openTabBtn" class="btn" href="#" target="_blank" rel="noopener">Open Fullscreen ↗</a>
-      </div>
-    </header>
-    <section class="frame-container">
-      <iframe id="displayFrame" src="about:blank"></iframe>
-    </section>
-  </main>
-
-  <script>
-    const countries = {countries_json};
-    const panEuropean = {pan_european_json};
-    const tables = {tables_json};
-
-    let currentCountry = countries[0] ? countries[0].code : "IT";
-
-    function init() {{
-      const sel = document.getElementById("countrySelect");
-      countries.forEach(c => {{
-        const opt = document.createElement("option");
-        opt.value = c.code;
-        opt.textContent = `${{c.name}} (${{c.code}})`;
-        if (c.code === currentCountry) opt.selected = true;
-        sel.appendChild(opt);
-      }});
-      renderNavigation();
-      // Load default view
-      loadChart(panEuropean[0].title, panEuropean[0].path);
-    }}
-
-    function onCountryChange() {{
-      currentCountry = document.getElementById("countrySelect").value;
-      renderNavigation();
-      const c = countries.find(x => x.code === currentCountry);
-      if (c) {{
-        loadChart(`${{c.name}} — Daily Peak vs Temperature`, c.temp_corr);
-      }}
-    }}
-
-    function renderNavigation() {{
-      const c = countries.find(x => x.code === currentCountry) || countries[0];
-      const container = document.getElementById("navSections");
-      container.innerHTML = "";
-
-      // Country-Specific Visualizations
-      const catCountry = document.createElement("div");
-      catCountry.className = "nav-category";
-      catCountry.textContent = `${{c.name}} (${{c.code}}) Profiles`;
-      container.appendChild(catCountry);
-
-      const countryViews = [
-        {{ title: "Daily Peak Load vs Temperature (08)", path: c.temp_corr, badge: "Daily Peak" }},
-        {{ title: "Annual Load Curve & Peaks (06)", path: c.load_maxima, badge: "Load" }},
-        {{ title: "Daily Peak Hour Heatmap (06)", path: c.load_heatmap, badge: "Heatmap" }},
-        {{ title: "Monthly Temperature Lollipop (03)", path: c.lollipop, badge: "Weather" }},
-      ];
-
-      countryViews.forEach(v => appendNavItem(container, v.title, v.path, v.badge));
-
-      // Pan-European Maps & Rankings
-      let lastGroup = "";
-      panEuropean.forEach(item => {{
-        if (item.group !== lastGroup) {{
-          const catGroup = document.createElement("div");
-          catGroup.className = "nav-category";
-          catGroup.textContent = item.group;
-          container.appendChild(catGroup);
-          lastGroup = item.group;
-        }}
-        appendNavItem(container, item.title, item.path, "Europe");
-      }});
-
-      // Tables / Downloads
-      const catTables = document.createElement("div");
-      catTables.className = "nav-category";
-      catTables.textContent = "Data Tables (.csv)";
-      container.appendChild(catTables);
-      tables.forEach(t => appendNavItem(container, t.title, t.path, "CSV"));
-    }}
-
-    function appendNavItem(container, title, path, badgeText) {{
-      const item = document.createElement("div");
-      item.className = "nav-item";
-      item.dataset.path = path;
-      item.innerHTML = `<span>${{title}}</span><span class="badge">${{badgeText}}</span>`;
-      item.onclick = () => loadChart(title, path, item);
-      container.appendChild(item);
-    }}
-
-    function loadChart(title, path, elem) {{
-      document.getElementById("activeTitle").textContent = title;
-      document.getElementById("openTabBtn").href = path;
-      document.getElementById("displayFrame").src = path;
-
-      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
-      if (elem) {{
-        elem.classList.add("active");
-      }} else {{
-        const match = document.querySelector(`.nav-item[data-path='${{path}}']`);
-        if (match) match.classList.add("active");
-      }}
-    }}
-
-    window.addEventListener("DOMContentLoaded", init);
-  </script>
-</body>
-</html>
-"""
-    out_index = Path("index.html")
-    with open(out_index, "w", encoding="utf-8") as f:
-        f.write(html_content)
-    print(f"Generated GitHub Pages portal successfully: {out_index.resolve()}")
 
 
 if __name__ == "__main__":

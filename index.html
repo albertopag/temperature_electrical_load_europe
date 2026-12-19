@@ -3,16 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>European Power Load & Temperature Analytics Dashboard</title>
+  <title>European Power Load & Weather Sensitivity Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #f8fafc;
-      --sidebar-bg: #1e293b;
-      --sidebar-text: #e2e8f0;
-      --sidebar-hover: #334155;
       --accent: #2563eb;
       --accent-hover: #1d4ed8;
       --border: #e2e8f0;
@@ -24,263 +21,215 @@
       font-family: 'Inter', sans-serif;
       background-color: var(--bg);
       color: var(--text);
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
+      line-height: 1.5;
     }
-    #sidebar {
-      width: 320px;
-      background: var(--sidebar-bg);
-      color: var(--sidebar-text);
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid #0f172a;
-      flex-shrink: 0;
-    }
-    .brand {
-      padding: 16px 20px;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
-      display: flex;
-      align-items: center;
-      gap: 10px;
+      padding: 60px 24px;
+      text-align: center;
     }
-    .brand span {
-      background: var(--accent);
-      font-size: 11px;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-    .filter-box {
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
-    }
-    .filter-box select, .filter-box input {
-      width: 100%;
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #fff;
-      font-size: 13px;
-      outline: none;
-    }
-    .nav-sections {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px 0;
-    }
-    .nav-category {
-      padding: 8px 16px 4px 16px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #94a3b8;
-    }
-    .nav-item {
-      padding: 9px 18px;
-      font-size: 13px;
-      color: var(--sidebar-text);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      transition: all 0.15s ease;
-    }
-    .nav-item:hover {
-      background: var(--sidebar-hover);
-      color: #ffffff;
-    }
-    .nav-item.active {
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
-    }
-    .badge {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(255,255,255,0.15);
-    }
-    #content {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
-    }
-    .topbar {
-      background: #ffffff;
-      border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 54px;
-    }
-    .chart-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text);
-    }
-    .top-actions {
-      display: flex;
-      gap: 12px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
+    .article-badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.25);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      color: #93c5fd;
+      padding: 4px 14px;
+      border-radius: 9999px;
       font-size: 12px;
-      font-weight: 500;
-      color: var(--text);
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 16px;
+    }
+    .hero h1 {
+      font-size: 32px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      font-size: 16px;
+      color: #94a3b8;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .container {
+      max-width: 1100px;
+      margin: -32px auto 48px;
+      padding: 0 20px;
+    }
+    .gateways {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .card p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .card ul {
+      list-style: none;
+      margin-bottom: 24px;
+    }
+    .card ul li {
+      font-size: 13px;
+      color: #334155;
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card ul li::before {
+      content: "•";
+      color: var(--accent);
+      font-size: 16px;
+    }
+    .btn-action {
+      display: block;
+      text-align: center;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: 4px;
+      border-radius: 8px;
       text-decoration: none;
-      cursor: pointer;
       transition: background 0.15s;
     }
-    .btn:hover { background: #e2e8f0; }
-    .frame-container {
-      flex: 1;
-      position: relative;
-      background: #faf9fb;
+    .btn-action:hover {
+      background: var(--accent-hover);
     }
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
+    .details-box {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+    .section-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    footer {
+      text-align: center;
+      padding: 32px 20px;
+      font-size: 13px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
     }
   </style>
 </head>
 <body>
 
-  <nav id="sidebar">
-    <div class="brand">
-      Temperature and Load in Europe <span>Article 2</span>
-    </div>
+  <header class="hero">
+    <div class="article-badge">Research Pipeline • Working Paper Series</div>
+    <h1>European Power Load & Weather Sensitivity Portal</h1>
+    <p>
+      An empirical macroeconomic research pipeline correlating national hourly ambient temperatures
+      (Meteostat weather stations) with electricity demand dynamics (ENTSO-E Transparency Platform) across Europe.
+    </p>
+  </header>
 
-    <div class="filter-box">
-      <label for="countrySelect" style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px; text-transform:uppercase; font-weight:600;">Select Country</label>
-      <select id="countrySelect" onchange="onCountryChange()"></select>
-    </div>
+  <div class="container">
+    <!-- Primary Route Gateways -->
+    <div class="gateways">
 
-    <div class="nav-sections" id="navSections"></div>
-  </nav>
-
-  <main id="content">
-    <header class="topbar">
-      <div class="chart-title" id="activeTitle">Loading visualization...</div>
-      <div class="top-actions">
-        <a id="openTabBtn" class="btn" href="#" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      <!-- Gateway 1: Europe -->
+      <div class="card">
+        <div>
+          <h2>🌍 Pan-European Overview</h2>
+          <p>Macro-level cross-country regimes, choropleth sensitivity cartography, and structural shifts between periods (2015-2019 vs 2021-2026).</p>
+          <ul>
+            <li>Seasonal Peak Regime Choropleth (Winter vs Summer peaking)</li>
+            <li>Winter / Summer Peak Ratio Trend Maps & Timeseries</li>
+            <li>Heating & Cooling Sensitivity Maps (%/°C and per Capita)</li>
+            <li>European Grouped Cross-Country Rankings</li>
+            <li>Pipeline Processed Data Tables (.csv)</li>
+          </ul>
+        </div>
+        <a class="btn-action" href="europe.html">Explore European Visualizations →</a>
       </div>
-    </header>
-    <section class="frame-container">
-      <iframe id="displayFrame" src="about:blank"></iframe>
-    </section>
-  </main>
 
-  <script>
-    const countries = [{"code": "AT", "name": "Austria", "lollipop": "output_lollipop/AT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_AT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_AT.html", "temp_corr": "output_reports/temp_vs_conso_AT_daily_peak.html"}, {"code": "BE", "name": "Belgium", "lollipop": "output_lollipop/BE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_BE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_BE.html", "temp_corr": "output_reports/temp_vs_conso_BE_daily_peak.html"}, {"code": "BG", "name": "Bulgaria", "lollipop": "output_lollipop/BG_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_BG.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_BG.html", "temp_corr": "output_reports/temp_vs_conso_BG_daily_peak.html"}, {"code": "CH", "name": "Switzerland", "lollipop": "output_lollipop/CH_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_CH.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_CH.html", "temp_corr": "output_reports/temp_vs_conso_CH_daily_peak.html"}, {"code": "CZ", "name": "Czech Republic", "lollipop": "output_lollipop/CZ_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_CZ.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_CZ.html", "temp_corr": "output_reports/temp_vs_conso_CZ_daily_peak.html"}, {"code": "DE", "name": "Germany", "lollipop": "output_lollipop/DE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_DE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_DE.html", "temp_corr": "output_reports/temp_vs_conso_DE_daily_peak.html"}, {"code": "DK", "name": "Denmark", "lollipop": "output_lollipop/DK_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_DK.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_DK.html", "temp_corr": "output_reports/temp_vs_conso_DK_daily_peak.html"}, {"code": "EE", "name": "EE", "lollipop": "output_lollipop/EE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_EE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_EE.html", "temp_corr": "output_reports/temp_vs_conso_EE_daily_peak.html"}, {"code": "ES", "name": "Spain", "lollipop": "output_lollipop/ES_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_ES.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_ES.html", "temp_corr": "output_reports/temp_vs_conso_ES_daily_peak.html"}, {"code": "FI", "name": "Finland", "lollipop": "output_lollipop/FI_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_FI.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_FI.html", "temp_corr": "output_reports/temp_vs_conso_FI_daily_peak.html"}, {"code": "FR", "name": "France", "lollipop": "output_lollipop/FR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_FR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_FR.html", "temp_corr": "output_reports/temp_vs_conso_FR_daily_peak.html"}, {"code": "GB", "name": "United Kingdom", "lollipop": "output_lollipop/GB_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_GB.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_GB.html", "temp_corr": "output_reports/temp_vs_conso_GB_daily_peak.html"}, {"code": "GR", "name": "Greece", "lollipop": "output_lollipop/GR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_GR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_GR.html", "temp_corr": "output_reports/temp_vs_conso_GR_daily_peak.html"}, {"code": "HR", "name": "Croatia", "lollipop": "output_lollipop/HR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_HR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_HR.html", "temp_corr": "output_reports/temp_vs_conso_HR_daily_peak.html"}, {"code": "HU", "name": "Hungary", "lollipop": "output_lollipop/HU_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_HU.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_HU.html", "temp_corr": "output_reports/temp_vs_conso_HU_daily_peak.html"}, {"code": "IE", "name": "Ireland", "lollipop": "output_lollipop/IE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_IE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_IE.html", "temp_corr": "output_reports/temp_vs_conso_IE_daily_peak.html"}, {"code": "IT", "name": "Italy", "lollipop": "output_lollipop/IT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_IT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_IT.html", "temp_corr": "output_reports/temp_vs_conso_IT_daily_peak.html"}, {"code": "NL", "name": "Netherlands", "lollipop": "output_lollipop/NL_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_NL.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_NL.html", "temp_corr": "output_reports/temp_vs_conso_NL_daily_peak.html"}, {"code": "NO", "name": "NO", "lollipop": "output_lollipop/NO_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_NO.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_NO.html", "temp_corr": "output_reports/temp_vs_conso_NO_daily_peak.html"}, {"code": "PL", "name": "Poland", "lollipop": "output_lollipop/PL_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_PL.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_PL.html", "temp_corr": "output_reports/temp_vs_conso_PL_daily_peak.html"}, {"code": "PT", "name": "Portugal", "lollipop": "output_lollipop/PT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_PT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_PT.html", "temp_corr": "output_reports/temp_vs_conso_PT_daily_peak.html"}, {"code": "RO", "name": "Romania", "lollipop": "output_lollipop/RO_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_RO.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_RO.html", "temp_corr": "output_reports/temp_vs_conso_RO_daily_peak.html"}, {"code": "RS", "name": "Serbia", "lollipop": "output_lollipop/RS_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_RS.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_RS.html", "temp_corr": "output_reports/temp_vs_conso_RS_daily_peak.html"}, {"code": "SE", "name": "Sweden", "lollipop": "output_lollipop/SE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_SE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_SE.html", "temp_corr": "output_reports/temp_vs_conso_SE_daily_peak.html"}, {"code": "SK", "name": "Slovakia", "lollipop": "output_lollipop/SK_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_SK.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_SK.html", "temp_corr": "output_reports/temp_vs_conso_SK_daily_peak.html"}, {"code": "BA", "name": "Bosnia and Herzegovina", "lollipop": "output_lollipop/BA_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_BA.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_BA.html", "temp_corr": "output_reports/temp_vs_conso_BA_daily_peak.html"}, {"code": "LT", "name": "Lithuania", "lollipop": "output_lollipop/LT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_LT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_LT.html", "temp_corr": "output_reports/temp_vs_conso_LT_daily_peak.html"}, {"code": "LU", "name": "Luxembourg", "lollipop": "output_lollipop/LU_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_LU.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_LU.html", "temp_corr": "output_reports/temp_vs_conso_LU_daily_peak.html"}, {"code": "LV", "name": "Latvia", "lollipop": "output_lollipop/LV_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_LV.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_LV.html", "temp_corr": "output_reports/temp_vs_conso_LV_daily_peak.html"}, {"code": "ME", "name": "Montenegro", "lollipop": "output_lollipop/ME_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_ME.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_ME.html", "temp_corr": "output_reports/temp_vs_conso_ME_daily_peak.html"}, {"code": "MK", "name": "North Macedonia", "lollipop": "output_lollipop/MK_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_MK.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_MK.html", "temp_corr": "output_reports/temp_vs_conso_MK_daily_peak.html"}, {"code": "SI", "name": "Slovenia", "lollipop": "output_lollipop/SI_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_SI.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_SI.html", "temp_corr": "output_reports/temp_vs_conso_SI_daily_peak.html"}, {"code": "TR", "name": "Turkey", "lollipop": "output_lollipop/TR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_TR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_TR.html", "temp_corr": "output_reports/temp_vs_conso_TR_daily_peak.html"}];
-    const panEuropean = [{"title": "Seasonal Peak Regime Map", "path": "entsoe_load_out/maps/seasonal_peak_map.html", "group": "European Maps (Load)"}, {"title": "Winter/Summer Peak Ratio Shift (2015-2019 → 2021-2026)", "path": "entsoe_load_out/maps/winter_summer_ratio_trend_map.html", "group": "European Maps (Load)"}, {"title": "Winter Peak Shift (2015-2019 → 2021-2026)", "path": "entsoe_load_out/maps/winter_peak_trend_map.html", "group": "European Maps (Load)"}, {"title": "Summer Peak Shift (2015-2019 → 2021-2026)", "path": "entsoe_load_out/maps/summer_peak_trend_map.html", "group": "European Maps (Load)"}, {"title": "Winter/Summer Peak Ratio Time Series", "path": "entsoe_load_out/html/winter_summer_ratio_evolution.html", "group": "Load Dynamics"}, {"title": "Heating Sensitivity Map (2015-2019)", "path": "output_reports/map_heating_2015_2019_daily.html", "group": "Sensitivity Maps (Daily Peak)"}, {"title": "Heating Sensitivity Map (2021-2026)", "path": "output_reports/map_heating_2021_2026_daily.html", "group": "Sensitivity Maps (Daily Peak)"}, {"title": "Cooling Sensitivity Map (2015-2019)", "path": "output_reports/map_cooling_2015_2019_daily.html", "group": "Sensitivity Maps (Daily Peak)"}, {"title": "Cooling Sensitivity Map (2021-2026)", "path": "output_reports/map_cooling_2021_2026_daily.html", "group": "Sensitivity Maps (Daily Peak)"}, {"title": "Heating Sensitivity Comparison (%/°C)", "path": "output_reports/sensitivity_heating_comparison_daily.html", "group": "Cross-Country Rankings"}, {"title": "Cooling Sensitivity Comparison (%/°C)", "path": "output_reports/sensitivity_cooling_comparison_daily.html", "group": "Cross-Country Rankings"}, {"title": "Heating Sensitivity per Capita (GW/°C / M hab)", "path": "output_reports/sensitivity_hab_heating_comparison_daily.html", "group": "Cross-Country Rankings"}, {"title": "Cooling Sensitivity per Capita (GW/°C / M hab)", "path": "output_reports/sensitivity_hab_cooling_comparison_daily.html", "group": "Cross-Country Rankings"}];
-    const tables = [{"title": "Historical Annual Peak Maxima (CSV)", "path": "entsoe_load_out/tables/maxima_country.csv"}, {"title": "Winter vs. Summer Peak Ratios (CSV)", "path": "entsoe_load_out/tables/winter_summer_peak_ratios.csv"}, {"title": "Winter / Summer Trend Statistics (CSV)", "path": "entsoe_load_out/tables/winter_summer_ratio_trends.csv"}, {"title": "Yearly Energy & Mean Load Evolution (CSV)", "path": "entsoe_load_out/tables/yearly_energy_load_evolution.csv"}, {"title": "Seasonal Peak Classification (CSV)", "path": "entsoe_load_out/tables/seasonal_peak_classification.csv"}, {"title": "Daily Sensitivity Metrics Summary (CSV)", "path": "output_reports/sensitivity_summary_daily.csv"}, {"title": "Period 1 vs Period 2 Sensitivity Comparison (CSV)", "path": "output_reports/sensitivity_comparison_daily.csv"}, {"title": "Top 5 Suggested Thresholds Scans (CSV)", "path": "output_reports/thresholds_scan_top5_daily.csv"}];
+      <!-- Gateway 2: Country Profiles -->
+      <div class="card">
+        <div>
+          <h2>📍 Country Profiles & Graphs</h2>
+          <p>Detailed national profiles for all 33 analyzed countries with interactive sliders, telemetry cleaners, and regressions.</p>
+          <ul>
+            <li>Daily Peak Load vs Temperature 1D Hinge Regression</li>
+            <li>Annual Electricity Load Curves & Historical Maxima</li>
+            <li>Diurnal Month-vs-Hour Peak Heatmaps</li>
+            <li>Monthly Temperature Lollipop Dumbbell Charts</li>
+            <li>Direct Country Selector & Fullscreen View</li>
+          </ul>
+        </div>
+        <a class="btn-action" href="countries.html" style="background:#0f172a;">Explore Country Profiles →</a>
+      </div>
 
-    let currentCountry = countries[0] ? countries[0].code : "IT";
+    </div>
 
-    function init() {
-      const sel = document.getElementById("countrySelect");
-      countries.forEach(c => {
-        const opt = document.createElement("option");
-        opt.value = c.code;
-        opt.textContent = `${c.name} (${c.code})`;
-        if (c.code === currentCountry) opt.selected = true;
-        sel.appendChild(opt);
-      });
-      renderNavigation();
-      // Load default view
-      loadChart(panEuropean[0].title, panEuropean[0].path);
-    }
+    <!-- Research Documentation & Code Lineage -->
+    <div class="details-box">
+      <h3 class="section-title">Research Methodology & Data Lineage</h3>
+      <p style="font-size:14px; color:#475569; margin-bottom:16px;">
+        This web application is generated directly from the analytical pipeline defined in <code>config.yaml</code>.
+        All econometric models apply timezone localization, working-day filtering, holiday deadband rejection (Dec 25 – Jan 06),
+        and population-weighted regional temperatures.
+      </p>
+      <div class="grid-2">
+        <div>
+          <h4 style="font-size:14px; font-weight:700; margin-bottom:8px;">Analytical Scripts</h4>
+          <ul style="font-size:13px; color:#64748b; line-height:1.8; list-style:square; padding-left:18px;">
+            <li><code>01_temp_hourly.py</code> / <code>02_temp_daily.py</code>: Meteostat temperature ingestion</li>
+            <li><code>03_plot_monthly_lollipop_temp.py</code>: Monthly temperature distributions</li>
+            <li><code>04_req_entsoe_load.py</code>: ENTSO-E native grid telemetry downloads</li>
+            <li><code>06_plot_entsoe_load.py</code>: Seasonal regime analysis & heatmaps</li>
+            <li><code>08_read_conso_temp_corr_daily.py</code>: Piecewise temperature sensitivity</li>
+          </ul>
+        </div>
+        <div>
+          <h4 style="font-size:14px; font-weight:700; margin-bottom:8px;">Exported Publication Artifacts</h4>
+          <ul style="font-size:13px; color:#64748b; line-height:1.8; list-style:square; padding-left:18px;">
+            <li>300 DPI Figures in <code>entsoe_load_out/png_hourly_2025/</code></li>
+            <li>300 DPI Figures in <code>entsoe_load_out/png_daily_2025/</code></li>
+            <li>Choropleth Maps in <code>entsoe_load_out/maps/</code></li>
+            <li>Full documentation: <code>PIPELINE_DOCUMENTATION.md</code></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
 
-    function onCountryChange() {
-      currentCountry = document.getElementById("countrySelect").value;
-      renderNavigation();
-      const c = countries.find(x => x.code === currentCountry);
-      if (c) {
-        loadChart(`${c.name} — Daily Peak vs Temperature`, c.temp_corr);
-      }
-    }
+  <footer>
+    Electricity & Weather Analytics Pipeline • Article 2 • Hosted on GitHub Pages
+  </footer>
 
-    function renderNavigation() {
-      const c = countries.find(x => x.code === currentCountry) || countries[0];
-      const container = document.getElementById("navSections");
-      container.innerHTML = "";
-
-      // Country-Specific Visualizations
-      const catCountry = document.createElement("div");
-      catCountry.className = "nav-category";
-      catCountry.textContent = `${c.name} (${c.code}) Profiles`;
-      container.appendChild(catCountry);
-
-      const countryViews = [
-        { title: "Daily Peak Load vs Temperature (08)", path: c.temp_corr, badge: "Daily Peak" },
-        { title: "Annual Load Curve & Peaks (06)", path: c.load_maxima, badge: "Load" },
-        { title: "Daily Peak Hour Heatmap (06)", path: c.load_heatmap, badge: "Heatmap" },
-        { title: "Monthly Temperature Lollipop (03)", path: c.lollipop, badge: "Weather" },
-      ];
-
-      countryViews.forEach(v => appendNavItem(container, v.title, v.path, v.badge));
-
-      // Pan-European Maps & Rankings
-      let lastGroup = "";
-      panEuropean.forEach(item => {
-        if (item.group !== lastGroup) {
-          const catGroup = document.createElement("div");
-          catGroup.className = "nav-category";
-          catGroup.textContent = item.group;
-          container.appendChild(catGroup);
-          lastGroup = item.group;
-        }
-        appendNavItem(container, item.title, item.path, "Europe");
-      });
-
-      // Tables / Downloads
-      const catTables = document.createElement("div");
-      catTables.className = "nav-category";
-      catTables.textContent = "Data Tables (.csv)";
-      container.appendChild(catTables);
-      tables.forEach(t => appendNavItem(container, t.title, t.path, "CSV"));
-    }
-
-    function appendNavItem(container, title, path, badgeText) {
-      const item = document.createElement("div");
-      item.className = "nav-item";
-      item.dataset.path = path;
-      item.innerHTML = `<span>${title}</span><span class="badge">${badgeText}</span>`;
-      item.onclick = () => loadChart(title, path, item);
-      container.appendChild(item);
-    }
-
-    function loadChart(title, path, elem) {
-      document.getElementById("activeTitle").textContent = title;
-      document.getElementById("openTabBtn").href = path;
-      document.getElementById("displayFrame").src = path;
-
-      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
-      if (elem) {
-        elem.classList.add("active");
-      } else {
-        const match = document.querySelector(`.nav-item[data-path='${path}']`);
-        if (match) match.classList.add("active");
-      }
-    }
-
-    window.addEventListener("DOMContentLoaded", init);
-  </script>
 </body>
 </html>

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>National Country Profiles & Visualizations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --sidebar-bg: #1e293b;
+      --sidebar-text: #e2e8f0;
+      --sidebar-hover: #334155;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --text: #0f172a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #sidebar {
+      width: 340px;
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #0f172a;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-tabs {
+      display: flex;
+      background: #0f172a;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .nav-tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover { color: #ffffff; background: rgba(255,255,255,0.05); }
+    .nav-tab.active {
+      color: #ffffff;
+      border-bottom: 2px solid var(--accent);
+      background: #1e293b;
+    }
+    .filter-box {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: #151e2e;
+    }
+    .filter-box label {
+      font-size: 11px;
+      color: #94a3b8;
+      display: block;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .filter-box select {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+    .nav-sections {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 0;
+    }
+    .nav-category {
+      padding: 10px 18px 4px 18px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+    .nav-item {
+      padding: 9px 18px;
+      font-size: 13px;
+      color: var(--sidebar-text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+    .nav-item:hover { background: var(--sidebar-hover); color: #ffffff; }
+    .nav-item.active { background: var(--accent); color: #ffffff; font-weight: 600; }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.15);
+    }
+    #content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+    }
+    .chart-title { font-size: 15px; font-weight: 600; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn:hover { background: #e2e8f0; }
+    .frame-container { flex: 1; background: #faf9fb; }
+    iframe { width: 100%; height: 100%; border: none; }
+  </style>
+</head>
+<body>
+
+  <nav id="sidebar">
+    <div class="brand">
+      <span>📍 Country Profiles</span>
+      <a href="index.html" style="color:#94a3b8; font-size:12px; text-decoration:none;">← Home</a>
+    </div>
+    <div class="nav-tabs">
+      <a class="nav-tab" href="europe.html">← Europe Aggregated</a>
+      <a class="nav-tab active" href="countries.html">Country Profiles</a>
+    </div>
+    <div class="filter-box">
+      <label for="countrySelect">Select Country Profile</label>
+      <select id="countrySelect" onchange="onCountryChange()"></select>
+    </div>
+    <div class="nav-sections" id="navSections"></div>
+  </nav>
+
+  <main id="content">
+    <header class="topbar">
+      <div class="chart-title" id="activeTitle">Loading visualization...</div>
+      <div>
+        <a id="openTabBtn" class="btn" href="#" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      </div>
+    </header>
+    <section class="frame-container">
+      <iframe id="displayFrame" src="about:blank"></iframe>
+    </section>
+  </main>
+
+  <script>
+    const countries = [{"code": "AT", "name": "Austria", "lollipop": "output_lollipop/AT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_AT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_AT.html", "temp_corr": "output_reports/temp_vs_conso_AT_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/AT_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/AT_load_2024_daily_peak.png"}, {"code": "BE", "name": "Belgium", "lollipop": "output_lollipop/BE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_BE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_BE.html", "temp_corr": "output_reports/temp_vs_conso_BE_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/BE_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/BE_load_2024_daily_peak.png"}, {"code": "BG", "name": "Bulgaria", "lollipop": "output_lollipop/BG_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_BG.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_BG.html", "temp_corr": "output_reports/temp_vs_conso_BG_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/BG_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/BG_load_2024_daily_peak.png"}, {"code": "CH", "name": "Switzerland", "lollipop": "output_lollipop/CH_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_CH.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_CH.html", "temp_corr": "output_reports/temp_vs_conso_CH_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/CH_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/CH_load_2024_daily_peak.png"}, {"code": "CZ", "name": "Czech Republic", "lollipop": "output_lollipop/CZ_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_CZ.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_CZ.html", "temp_corr": "output_reports/temp_vs_conso_CZ_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/CZ_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/CZ_load_2024_daily_peak.png"}, {"code": "DE", "name": "Germany", "lollipop": "output_lollipop/DE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_DE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_DE.html", "temp_corr": "output_reports/temp_vs_conso_DE_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/DE_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/DE_load_2024_daily_peak.png"}, {"code": "DK", "name": "Denmark", "lollipop": "output_lollipop/DK_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_DK.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_DK.html", "temp_corr": "output_reports/temp_vs_conso_DK_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/DK_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/DK_load_2024_daily_peak.png"}, {"code": "EE", "name": "EE", "lollipop": "output_lollipop/EE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_EE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_EE.html", "temp_corr": "output_reports/temp_vs_conso_EE_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/EE_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/EE_load_2024_daily_peak.png"}, {"code": "ES", "name": "Spain", "lollipop": "output_lollipop/ES_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_ES.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_ES.html", "temp_corr": "output_reports/temp_vs_conso_ES_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/ES_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/ES_load_2024_daily_peak.png"}, {"code": "FI", "name": "Finland", "lollipop": "output_lollipop/FI_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_FI.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_FI.html", "temp_corr": "output_reports/temp_vs_conso_FI_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/FI_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/FI_load_2024_daily_peak.png"}, {"code": "FR", "name": "France", "lollipop": "output_lollipop/FR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_FR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_FR.html", "temp_corr": "output_reports/temp_vs_conso_FR_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/FR_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/FR_load_2024_daily_peak.png"}, {"code": "GB", "name": "United Kingdom", "lollipop": "output_lollipop/GB_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_GB.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_GB.html", "temp_corr": "output_reports/temp_vs_conso_GB_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/GB_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/GB_load_2024_daily_peak.png"}, {"code": "GR", "name": "Greece", "lollipop": "output_lollipop/GR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_GR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_GR.html", "temp_corr": "output_reports/temp_vs_conso_GR_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/GR_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/GR_load_2024_daily_peak.png"}, {"code": "HR", "name": "Croatia", "lollipop": "output_lollipop/HR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_HR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_HR.html", "temp_corr": "output_reports/temp_vs_conso_HR_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/HR_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/HR_load_2024_daily_peak.png"}, {"code": "HU", "name": "Hungary", "lollipop": "output_lollipop/HU_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_HU.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_HU.html", "temp_corr": "output_reports/temp_vs_conso_HU_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/HU_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/HU_load_2024_daily_peak.png"}, {"code": "IE", "name": "Ireland", "lollipop": "output_lollipop/IE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_IE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_IE.html", "temp_corr": "output_reports/temp_vs_conso_IE_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/IE_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/IE_load_2024_daily_peak.png"}, {"code": "IT", "name": "Italy", "lollipop": "output_lollipop/IT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_IT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_IT.html", "temp_corr": "output_reports/temp_vs_conso_IT_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/IT_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/IT_load_2024_daily_peak.png"}, {"code": "NL", "name": "Netherlands", "lollipop": "output_lollipop/NL_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_NL.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_NL.html", "temp_corr": "output_reports/temp_vs_conso_NL_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/NL_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/NL_load_2024_daily_peak.png"}, {"code": "NO", "name": "NO", "lollipop": "output_lollipop/NO_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_NO.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_NO.html", "temp_corr": "output_reports/temp_vs_conso_NO_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/NO_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/NO_load_2024_daily_peak.png"}, {"code": "PL", "name": "Poland", "lollipop": "output_lollipop/PL_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_PL.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_PL.html", "temp_corr": "output_reports/temp_vs_conso_PL_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/PL_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/PL_load_2024_daily_peak.png"}, {"code": "PT", "name": "Portugal", "lollipop": "output_lollipop/PT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_PT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_PT.html", "temp_corr": "output_reports/temp_vs_conso_PT_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/PT_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/PT_load_2024_daily_peak.png"}, {"code": "RO", "name": "Romania", "lollipop": "output_lollipop/RO_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_RO.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_RO.html", "temp_corr": "output_reports/temp_vs_conso_RO_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/RO_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/RO_load_2024_daily_peak.png"}, {"code": "RS", "name": "Serbia", "lollipop": "output_lollipop/RS_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_RS.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_RS.html", "temp_corr": "output_reports/temp_vs_conso_RS_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/RS_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/RS_load_2024_daily_peak.png"}, {"code": "SE", "name": "Sweden", "lollipop": "output_lollipop/SE_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_SE.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_SE.html", "temp_corr": "output_reports/temp_vs_conso_SE_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/SE_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/SE_load_2024_daily_peak.png"}, {"code": "SK", "name": "Slovakia", "lollipop": "output_lollipop/SK_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_SK.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_SK.html", "temp_corr": "output_reports/temp_vs_conso_SK_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/SK_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/SK_load_2024_daily_peak.png"}, {"code": "BA", "name": "Bosnia and Herzegovina", "lollipop": "output_lollipop/BA_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_BA.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_BA.html", "temp_corr": "output_reports/temp_vs_conso_BA_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/BA_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/BA_load_2024_daily_peak.png"}, {"code": "LT", "name": "Lithuania", "lollipop": "output_lollipop/LT_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_LT.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_LT.html", "temp_corr": "output_reports/temp_vs_conso_LT_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/LT_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/LT_load_2024_daily_peak.png"}, {"code": "LU", "name": "Luxembourg", "lollipop": "output_lollipop/LU_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_LU.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_LU.html", "temp_corr": "output_reports/temp_vs_conso_LU_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/LU_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/LU_load_2024_daily_peak.png"}, {"code": "LV", "name": "Latvia", "lollipop": "output_lollipop/LV_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_LV.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_LV.html", "temp_corr": "output_reports/temp_vs_conso_LV_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/LV_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/LV_load_2024_daily_peak.png"}, {"code": "ME", "name": "Montenegro", "lollipop": "output_lollipop/ME_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_ME.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_ME.html", "temp_corr": "output_reports/temp_vs_conso_ME_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/ME_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/ME_load_2024_daily_peak.png"}, {"code": "MK", "name": "North Macedonia", "lollipop": "output_lollipop/MK_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_MK.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_MK.html", "temp_corr": "output_reports/temp_vs_conso_MK_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/MK_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/MK_load_2024_daily_peak.png"}, {"code": "SI", "name": "Slovenia", "lollipop": "output_lollipop/SI_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_SI.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_SI.html", "temp_corr": "output_reports/temp_vs_conso_SI_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/SI_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/SI_load_2024_daily_peak.png"}, {"code": "TR", "name": "Turkey", "lollipop": "output_lollipop/TR_month_lollipop.html", "load_maxima": "entsoe_load_out/html/load_maxima_TR.html", "load_heatmap": "entsoe_load_out/html/load_daily_peak_heatmap_TR.html", "temp_corr": "output_reports/temp_vs_conso_TR_daily_peak.html", "png_hourly": "entsoe_load_out/png_hourly_2025/TR_load_2024_hourly.png", "png_daily": "entsoe_load_out/png_daily_2025/TR_load_2024_daily_peak.png"}];
+    let currentCountry = countries[0] ? countries[0].code : "IT";
+
+    function init() {
+      const sel = document.getElementById("countrySelect");
+      countries.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c.code;
+        opt.textContent = `${c.name} (${c.code})`;
+        if (c.code === currentCountry) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      renderNavigation();
+      const c = countries.find(x => x.code === currentCountry) || countries[0];
+      loadChart(`${c.name} — Daily Peak vs Temperature`, c.temp_corr);
+    }
+
+    function onCountryChange() {
+      currentCountry = document.getElementById("countrySelect").value;
+      renderNavigation();
+      const c = countries.find(x => x.code === currentCountry);
+      if (c) {
+        loadChart(`${c.name} — Daily Peak vs Temperature`, c.temp_corr);
+      }
+    }
+
+    function renderNavigation() {
+      const c = countries.find(x => x.code === currentCountry) || countries[0];
+      const container = document.getElementById("navSections");
+      container.innerHTML = "";
+
+      const catCountry = document.createElement("div");
+      catCountry.className = "nav-category";
+      catCountry.textContent = `${c.name} Visualizations`;
+      container.appendChild(catCountry);
+
+      const countryViews = [
+        { title: "Daily Peak Load vs Temperature (08)", path: c.temp_corr, badge: "Daily Peak" },
+        { title: "Annual Load Curve & Maxima (06)", path: c.load_maxima, badge: "Load" },
+        { title: "Daily Peak Hour Heatmap (06)", path: c.load_heatmap, badge: "Heatmap" },
+        { title: "Monthly Temperature Lollipop (03)", path: c.lollipop, badge: "Weather" },
+      ];
+
+      countryViews.forEach(v => appendNavItem(container, v.title, v.path, v.badge));
+
+      const catStatic = document.createElement("div");
+      catStatic.className = "nav-category";
+      catStatic.textContent = "Publication PNGs (300 DPI)";
+      container.appendChild(catStatic);
+
+      const staticViews = [
+        { title: "2024 Hourly Load Profile (PNG)", path: c.png_hourly, badge: "PNG" },
+        { title: "2024 Daily Peak Profile (PNG)", path: c.png_daily, badge: "PNG" },
+      ];
+      staticViews.forEach(v => appendNavItem(container, v.title, v.path, v.badge));
+    }
+
+    function appendNavItem(container, title, path, badgeText) {
+      const item = document.createElement("div");
+      item.className = "nav-item";
+      item.dataset.path = path;
+      item.innerHTML = `<span>${title}</span><span class="badge">${badgeText}</span>`;
+      item.onclick = () => loadChart(title, path, item);
+      container.appendChild(item);
+    }
+
+    function loadChart(title, path, elem) {
+      document.getElementById("activeTitle").textContent = title;
+      document.getElementById("openTabBtn").href = path;
+      document.getElementById("displayFrame").src = path;
+      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+      if (elem) {
+        elem.classList.add("active");
+      } else {
+        const match = document.querySelector(`.nav-item[data-path='${path}']`);
+        if (match) match.classList.add("active");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>

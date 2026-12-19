@@ -1,5 +1,14 @@
 # European Power Load & Weather Sensitivity Portal (Article 2)
 
+> 🚀 **Live Interactive Web Portal**:
+> **[Open European Analytics Dashboard](https://<your-username>.github.io/<your-repo-name>/)**
+> *(Replace `<your-username>` and `<your-repo-name>` with your GitHub username and repository name)*
+>
+> - 🌍 **Pan-European Analysis**: `https://<your-username>.github.io/<your-repo-name>/europe.html`
+> - 📍 **Country Profiles**: `https://<your-username>.github.io/<your-repo-name>/countries.html`
+
+---
+
 This repository contains the scientific methodology, empirical data pipeline, and interactive publication portal correlating macroeconomic electricity demand (ENTSO-E Transparency Platform) with ambient weather conditions (Meteostat) across European nations.
 
 ---
