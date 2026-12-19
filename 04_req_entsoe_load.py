@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-ENTSO-E Load Downloader (Risoluzione nativa).
+ENTSO-E Load Downloader (Native Resolution).
 
-Scarica la potenza totale di carico (MW) da ENTSO-E Transparency Platform per
-i paesi indicati in config.yaml alla risoluzione nativa (15/30/60 min),
-e salva in formato parquet consolidato. La completezza e' analizzata da 05_entsoe_check_completeness.py.
+Downloads actual total grid electricity load (MW) from ENTSO-E Transparency Platform for
+countries specified in config.yaml at native telemetry resolution (15/30/60 min),
+and consolidates into parquet format. Completeness is diagnosed by 05_entsoe_check_completeness.py.
 
-Caratteristiche:
-  - Conserva la risoluzione temporale nativa (nessuna perdita per picchi reali).
-  - Download suddiviso per anno con barra di avanzamento e log real-time.
-  - Cache intermedia per anno (se interrotto riparte dagli anni mancanti).
-  - Capping automatico alla data odierna (evita query a vuoto nel futuro).
+Features:
+  - Preserves native temporal resolution (no attenuation of actual peaks).
+  - Downloads chunked by year with text progress bar and real-time logs.
+  - Intermediate annual cache (safe to interrupt and resume).
+  - Automatic capping at current date (avoids empty queries into the future).
 """
 
 import os
@@ -20,7 +20,7 @@ import pandas as pd
 from entsoe import EntsoePandasClient
 
 def progress_bar(current, total, bar_len=20):
-    """Restituisce una barra di avanzamento in formato testuale."""
+    """Returns a textual progress bar."""
     frac = current / total if total > 0 else 1.0
     filled = int(bar_len * frac)
     bar = "=" * filled + (">" if filled < bar_len else "")
@@ -56,24 +56,24 @@ str_end = str(cfg["entsoe"]["end"]).replace("-", "")
 start = pd.Timestamp(cfg["entsoe"]["start"], tz=tz_str)
 end = pd.Timestamp(cfg["entsoe"]["end"], tz=tz_str)
 cfg_end = pd.Timestamp(cfg["entsoe"]["end"], tz=tz_str)
-# Non ha senso richiedere Actual Load nel futuro: limitiamo a oggi
+# Cap end date at today to avoid empty future queries
 end = min(cfg_end, pd.Timestamp.now(tz=tz_str))
 
 COUNTRIES = cfg["countries"]["default"]
 years = list(range(start.year, end.year + 1))
 
 total_countries = len(COUNTRIES)
-print(f"Intervallo effettivo: {start.strftime('%Y-%m-%d')} -> {end.strftime('%Y-%m-%d')} ({len(years)} anni)")
-print(f"Paesi da elaborare: {total_countries}\n")
+print(f"Effective range: {start.strftime('%Y-%m-%d')} -> {end.strftime('%Y-%m-%d')} ({len(years)} years)")
+print(f"Countries to process: {total_countries}\n")
 
 for c_idx, country in enumerate(COUNTRIES, start=1):
     out_file = OUT_DIR / f"load_{country}_{str_start}_{str_end}.parquet"
     try:
         if out_file.exists():
-            print(f"[{c_idx:02d}/{total_countries:02d}] [{country}] File consolidato presente: {out_file.name}")
+            print(f"[{c_idx:02d}/{total_countries:02d}] [{country}] Consolidated file present: {out_file.name}")
             continue
 
-        print(f"\n[{c_idx:02d}/{total_countries:02d}] [{country}] Elaborazione ({len(years)} annualita'):")
+        print(f"\n[{c_idx:02d}/{total_countries:02d}] [{country}] Processing ({len(years)} years):")
         yearly_dfs = []
 
         for y_idx, year in enumerate(years, start=1):
@@ -91,12 +91,12 @@ for c_idx, country in enumerate(COUNTRIES, start=1):
                     df_y = pd.read_parquet(cache_year_file)
                     if not df_y.empty:
                         yearly_dfs.append(df_y)
-                        print(f"   {bar} {year}: cache OK ({len(df_y):,} campioni)")
+                        print(f"   {bar} {year}: cache OK ({len(df_y):,} samples)")
                         continue
                 except Exception:
                     pass
 
-            print(f"   {bar} {year}: download API...", end="", flush=True)
+            print(f"   {bar} {year}: API download...", end="", flush=True)
             try:
                 df_y = client.query_load(country, start=y_start, end=y_end)
                 if isinstance(df_y, pd.Series):
@@ -111,21 +111,21 @@ for c_idx, country in enumerate(COUNTRIES, start=1):
                 if df_y is not None and not df_y.empty:
                     df_y.to_parquet(cache_year_file)
                     yearly_dfs.append(df_y)
-                    print(f" OK ({len(df_y):,} campioni)")
+                    print(f" OK ({len(df_y):,} samples)")
                 else:
-                    print(" nessun dato restituito.")
+                    print(" no data returned.")
             except Exception as e_year:
-                print(f" ERRORE: {e_year}")
+                print(f" ERROR: {e_year}")
 
         if not yearly_dfs:
-            print(f"[{country}] Nessun dato scaricato per nessun anno.")
+            print(f"[{country}] No data downloaded for any year.")
             continue
 
-        # Concatena e deduplica le serie annuali
+        # Concatenate and deduplicate annual series
         df = pd.concat(yearly_dfs).sort_index()
         df = df[~df.index.duplicated(keep="first")]
         df.to_parquet(out_file)
-        print(f"[{country}] CONSOLIDAMENTO COMPLETATO -> {out_file.name} ({len(df):,} campioni)")
+        print(f"[{country}] CONSOLIDATION COMPLETED -> {out_file.name} ({len(df):,} samples)")
     except Exception as e:
-        print(f"[{country}] ERRORE durante elaborazione/download: {e}")
-print("\nElaborazione terminata. Esegui 05_entsoe_check_completeness.py per verificare la copertura.")
+        print(f"[{country}] ERROR during processing/download: {e}")
+print("\nProcessing completed. Run 05_entsoe_check_completeness.py to verify coverage.")

@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-06 — Grafico load con massimi annuali per paese (Unificato 06 + 06b).
+06 — Power Load Curves, Annual Maxima & Seasonal Regime Dynamics (Unified).
 
-Legge i parquet salvati da 04_req_entsoe_load.py:
+Reads parquet files produced by 04_req_entsoe_load.py:
     entsoe_load/load_{country}_*.parquet
 
-Supporta:
-  - Unita' configurabile in GW o MW tramite config.yaml
-  - Zoom annuale opzionale tramite x_range / y_range per paese
-  - Esportazione massimi in CSV (maxima_country.csv) e opzionalmente in Excel (load_maxima.xlsx)
-  - Parametri visivi, font, colori e timezones da config.yaml
-  - Export PNG 300 DPI orario e picco giornaliero per pubblicazioni (anno 2025)
-  - Mappa Folium Europa: classificazione picco estivo vs invernale
+Features:
+  - Configurable units (GW or MW) via config.yaml
+  - Optional annual zooming via x_range / y_range per country
+  - Maxima export to CSV (maxima_country.csv) and optionally Excel (load_maxima.xlsx)
+  - Visual styling, typography, colors, and timezones governed by config.yaml
+  - 300 DPI publication PNG exports for hourly and daily peak load profiles
+  - European choropleth maps: Summer vs. Winter seasonal peak regime classification
 """
 
 import os
@@ -63,7 +63,7 @@ COUNTRIES      = cfg["countries"]["default"]
 LOAD_DIR       = Path(cfg["paths"]["entsoe_load"])
 LOAD_GLOB      = "load_{country}_*.parquet"
 
-# Cartella principale: output_load se definita in config.yaml, altrimenti output_reports
+# Base output directory: output_load if defined in config.yaml, otherwise output_reports
 BASE_OUT_DIR   = Path(cfg["paths"].get("output_load", cfg["paths"].get("output_reports", "entsoe_load_out")))
 HTML_DIR       = BASE_OUT_DIR / "html"
 PNG_H_DIR      = BASE_OUT_DIR / "png_hourly_2025"
@@ -105,8 +105,8 @@ CENTROID_OVERRIDES = {
 
 def split_corsica_from_france(geo_data):
     """
-    Separa i poligoni della Corsica dalla feature della Francia (FR)
-    creando una feature GeoJSON dedicata con ISO2='CO'.
+    Separates Corsica polygons from the mainland France (FR) feature,
+    creating a dedicated GeoJSON feature with ISO2='CO'.
     """
     fr_feat = None
     for feat in geo_data.get("features", []):
@@ -143,7 +143,7 @@ def split_corsica_from_france(geo_data):
     return geo_data
 
 def get_feature_centroid(feature):
-    """Calcola il centroide (lat, lon) del poligono principale della feature GeoJSON."""
+    """Calculates the centroid (lat, lon) of the primary polygon of a GeoJSON feature."""
     geom = feature.get("geometry", {})
     gtype = geom.get("type")
     coords = geom.get("coordinates", [])
@@ -179,11 +179,11 @@ def get_feature_centroid(feature):
 
 def clean_load_series(s, country=""):
     """
-    Rileva e corregge automaticamente valori anomali e spike isolati di telemetria:
-      1. Rimuove valori non fisici (carico <= 0).
-      2. Riconosce spike isolati (1-2 timestep) che saltano e ricadono bruscamente (>25%).
-      3. Rileva anomalie statistiche locali rispetto alla rolling median (Hampel filter).
-      4. Sostituisce i punti corrotti tramite interpolazione temporale continua.
+    Detects and corrects telemetry spikes and artifacts:
+      1. Drops non-physical values (load <= 0).
+      2. Detects isolated spikes (1-2 timesteps) jumping abruptly (>25%).
+      3. Detects local statistical anomalies relative to rolling median (Hampel filter).
+      4. Imputes corrupted entries via time-weighted linear interpolation.
     """
     if s is None or s.empty:
         return s
@@ -192,15 +192,15 @@ def clean_load_series(s, country=""):
 
     prev_s = s.shift(1)
     next_s = s.shift(-1)
-    # Spike isolato su singolo timestamp (brusco salto e ritorno immediato)
+    # Isolated single-timestamp spike
     isolated_spike = (s > 1.25 * prev_s) & (s > 1.25 * next_s) & (prev_s > 0) & (next_s > 0)
 
-    # Spike su 2 timestamp consecutivi
+    # Pair spike across two timestamps
     prev2_s = s.shift(2)
     next2_s = s.shift(-2)
     pair_spike = (s > 1.25 * prev_s) & (next_s > 1.25 * next2_s) & (s > 1.20 * next2_s)
 
-    # Rolling median a 25 periodi centrata (~24h per dati orari, ~6h per 15-min)
+    # Centered 25-step rolling median (~24h for hourly, ~6h for 15-min)
     roll_med = s.rolling(25, center=True, min_periods=5).median()
     roll_mad = (s - roll_med).abs().rolling(25, center=True, min_periods=5).median()
     stat_anomaly = (s > roll_med * 1.30) & ((s - roll_med) > 4 * roll_mad.clip(lower=0.2))
@@ -209,7 +209,7 @@ def clean_load_series(s, country=""):
     if outliers.any():
         n_out = int(outliers.sum())
         max_val = float(s[outliers].max())
-        print(f"[{country}] Rilevati e corretti {n_out} spike/anomalie di telemetria (picco anomalo filtrato: {max_val:.2f} {UNIT}).")
+        print(f"[{country}] Detected and corrected {n_out} telemetry spikes/anomalies (filtered anomalous peak: {max_val:.2f} {UNIT}).")
         s.loc[outliers] = float("nan")
         s = s.interpolate(method="time").bfill().ffill()
 
@@ -218,8 +218,8 @@ def clean_load_series(s, country=""):
 
 def read_load(country):
     """
-    Carica la serie temporale, scala all'unita' (GW o MW) e converte
-    esplicitamente al fuso orario locale effettivo del paese.
+    Loads time series, scales to selected unit (GW or MW), and localizes
+    explicitly to national wall-clock timezone.
     """
     hits = sorted(glob(str(LOAD_DIR / LOAD_GLOB.format(country=country))))
     if not hits:
@@ -231,7 +231,7 @@ def read_load(country):
 
     tz_country = TZ.get(country, "Europe/Brussels")
     if s.index.tz is None:
-        # I dati grezzi ENTSO-E sono espressi in tempo UTC
+        # Raw ENTSO-E series are in UTC
         s.index = s.index.tz_localize("UTC")
     if TZ_MODE == "utc":
         s.index = s.index.tz_convert("UTC")
@@ -247,9 +247,9 @@ def read_load(country):
 
 def extract_validated_peak(group):
     """
-    Estrae il valore e timestamp di picco validato per una serie/sottoinsieme temporale.
-    Effettua una verifica di continuita': se il valore massimo assoluto e' isolato
-    (non supportato dalla media dei timesteps adiacenti), controlla il candidato successivo.
+    Extracts validated peak load magnitude and timestamp for a series/subset.
+    Performs neighborhood continuity verification: rejects single-step isolated spikes
+    unsupported by adjacent timesteps in favor of continuous candidates.
     """
     if group is None or group.empty:
         return None, None
@@ -272,7 +272,7 @@ def extract_validated_peak(group):
         if nbr_vals:
             avg_nbr = sum(nbr_vals) / len(nbr_vals)
             if candidate_val > 1.30 * avg_nbr and (candidate_val - avg_nbr) > 1.0:
-                continue  # picco isolato non supportato, prova il successivo
+                continue  # Isolated unsupported peak candidate, test next candidate
 
         best_ts = candidate_ts
         best_val = candidate_val
@@ -282,7 +282,7 @@ def extract_validated_peak(group):
 
 
 def yearly_maxima(s):
-    """Calcola i massimi annuali validati: timestamp, valore, anno, ora."""
+    """Calculates validated annual peak load: timestamp, value, year, hour."""
     records = []
     for yr, group in s.groupby(s.index.year):
         best_ts, best_val = extract_validated_peak(group)
@@ -300,9 +300,9 @@ def yearly_maxima(s):
 
 def compute_winter_summer_ratios(s_native, country):
     """
-    Calcola per ciascun anno il picco invernale (mesi 12, 1, 2, 3) e il picco estivo (mesi 6, 7, 8, 9).
-    Utilizza direttamente i picchi validati estratti tramite la logica di continuita' di yearly_maxima.
-    Restituisce i massimi stagionali validati e il relativo rapporto Winter/Summer.
+    Computes annual winter peak (months 12, 1, 2, 3) and summer peak (months 6, 7, 8, 9).
+    Directly utilizes validated peaks extracted via continuity verification.
+    Returns validated seasonal maxima and corresponding Winter/Summer ratio.
     """
     if s_native is None or s_native.empty:
         return []
@@ -314,7 +314,7 @@ def compute_winter_summer_ratios(s_native, country):
         w_sub = grp[grp.index.month.isin([1, 2])]
         s_sub = grp[grp.index.month.isin([7, 8])]
 
-        # Richiede almeno 500 campioni per stagione per considerare l'anno rappresentativo
+        # Requires at least 500 samples per season to consider the year representative
         if len(w_sub) < 500 or len(s_sub) < 500:
             continue
 
@@ -395,7 +395,7 @@ def compute_energy_load_evolution(df_ratios):
 
 
 def compute_ratio_trends(df_ratios):
-    """Calcola la tendenza temporale lineare del rapporto Winter/Summer peak per ogni paese."""
+    """Computes linear OLS trend of the Winter/Summer peak ratio for each country."""
     trend_records = []
     ratio_col = "ratio_peak" if "ratio_peak" in df_ratios.columns else "ratio_q9995"
     w_col = "winter_peak" if "winter_peak" in df_ratios.columns else "winter_max"
@@ -406,7 +406,7 @@ def compute_ratio_trends(df_ratios):
             continue
         res = linregress(grp["year"], grp[ratio_col])
 
-        # Medie per periodo strutturale da config.yaml (es. 2015-2019 vs 2021-2026) per attenuare anomalie meteo
+        # Period means from config.yaml to dampen singular weather shocks
         p1_grp = grp[(grp["year"] >= P1_SPAN[0]) & (grp["year"] <= P1_SPAN[1])]
         p2_grp = grp[(grp["year"] >= P2_SPAN[0]) & (grp["year"] <= P2_SPAN[1])]
 
@@ -417,7 +417,7 @@ def compute_ratio_trends(df_ratios):
         ratio_p2 = float(p2.mean()) if not p2.empty else float(grp.iloc[-2:][ratio_col].mean())
         pct_change = ((ratio_p2 - ratio_p1) / ratio_p1) * 100.0 if ratio_p1 > 0 else 0.0
 
-        # Calcolo in parallelo dei picchi medi invernali ed estivi nei due periodi
+        # Parallel computation of winter and summer peak period averages
         w_p1 = float(p1_grp[w_col].mean()) if not p1_grp.empty else float(grp.iloc[:2][w_col].mean())
         w_p2 = float(p2_grp[w_col].mean()) if not p2_grp.empty else float(grp.iloc[-2:][w_col].mean())
         w_pct = ((w_p2 - w_p1) / w_p1) * 100.0 if w_p1 > 0 else 0.0
@@ -453,16 +453,16 @@ def compute_ratio_trends(df_ratios):
 
 
 def build_daily_peak_heatmap(country, native, plot_chart=True):
-    """Costruisce la matrice mese/ora dei picchi giornalieri e opzionalmente il relativo grafico heatmap."""
+    """Constructs month/hour daily peak matrix and generates Bokeh heatmap."""
     if native is None or native.empty:
         return None
 
-    # 0. Filtra i dati sugli anni della seconda finestra configurata (es. 2021-2026)
+    # 0. Filter over contemporary window (e.g. 2021-2026)
     native = native[(native.index.year >= P2_SPAN[0]) & (native.index.year <= P2_SPAN[1])]
     if native.empty:
         return None
 
-    # 1. Individua per ciascun giorno l'istante esatto del massimo carico
+    # 1. Identify daily peak timestamp
     daily_peak_ts = native.groupby(native.index.date).idxmax()
     peak_times = pd.to_datetime(daily_peak_ts.values)
     df_peaks = pd.DataFrame({
@@ -470,43 +470,43 @@ def build_daily_peak_heatmap(country, native, plot_chart=True):
         "hour": peak_times.hour,
     })
 
-    # 2. Pivot: conteggio occorrenze per combinazione (mese, ora)
+    # 2. Pivot: count peak occurrences per (month, hour) combination
     pivot = df_peaks.groupby(["month", "hour"]).size().unstack(fill_value=0)
     pivot = pivot.reindex(index=range(1, 13), columns=range(24), fill_value=0)
 
-    # 3. Esportazione CSV della matrice mese x ora
+    # 3. CSV export of month x hour matrix
     matrix_csv = TABLES_DIR / f"peak_hours_matrix_{country}.csv"
     pivot_export = pivot.copy()
     pivot_export.index = [calendar.month_name[m] for m in pivot_export.index]
     pivot_export.columns = [f"{h:02d}h" for h in pivot_export.columns]
     pivot_export.to_csv(matrix_csv)
-    print(f"Scritto {matrix_csv}")
+    print(f"Wrote {matrix_csv}")
 
     if not plot_chart:
         return pivot
 
-    # 4. Preparazione ColumnDataSource per Bokeh
+    # 4. ColumnDataSource preparation for Bokeh
     months = [calendar.month_abbr[m] for m in range(1, 13)]
     hours = [f"{h:02d}h" for h in range(24)]
 
-    # Palette progressiva: Blu -> Ciano -> Verde -> Giallo -> Arancio -> Rosso (senza passare dal bianco)
+    # Continuous progression: Deep Blue -> Cyan -> Green -> Yellow -> Orange -> Deep Red
     BLUE_TO_RED = [
-        "#1d3557",  # Blu scuro (occorrenza = 1)
-        "#2a6f97",  # Blu medio
-        "#028090",  # Ciano petrolio
-        "#00a896",  # Verde acqua
-        "#43aa8b",  # Verde
-        "#90be6d",  # Verde chiaro
-        "#f9c74f",  # Giallo
-        "#f8961e",  # Arancione chiaro
-        "#f3722c",  # Arancione
-        "#e63946",  # Rosso corallo
-        "#b7094c",  # Rosso profondo
+        "#1d3557",  # Dark Blue
+        "#2a6f97",  # Medium Blue
+        "#028090",  # Teal Cyan
+        "#00a896",  # Aqua Green
+        "#43aa8b",  # Green
+        "#90be6d",  # Light Green
+        "#f9c74f",  # Yellow
+        "#f8961e",  # Light Orange
+        "#f3722c",  # Orange
+        "#e63946",  # Coral Red
+        "#b7094c",  # Deep Red
     ]
 
     MIN_OCCURRENCE = 5
     max_count = int(pivot.values.max())
-    # low=5: qualsiasi valore < 5 assume low_color bianco/trasparente
+    # low=5: values < 5 receive transparent/white low_color
     cmap = linear_cmap("count", BLUE_TO_RED, low=MIN_OCCURRENCE, high=max(max_count, MIN_OCCURRENCE),
                        low_color="#ffffff", nan_color="#ffffff")
 
@@ -558,17 +558,17 @@ def build_daily_peak_heatmap(country, native, plot_chart=True):
     out_html = HTML_DIR / f"load_daily_peak_heatmap_{country}.html"
     output_file(out_html, title=f"{country} — Month vs Peak Hour")
     save(p)
-    print(f"Scritto {out_html}")
+    print(f"Wrote {out_html}")
     return pivot
 
 
 def build_html(country, plot_chart=True):
     native = read_load(country)
     if native is None or native.empty:
-        print(f"[{country}] nessun file load in {LOAD_DIR}, salto.")
+        print(f"[{country}] no load files in {LOAD_DIR}, skipping.")
         return None
 
-    # Matrice e heatmap picchi giornalieri
+    # Diurnal daily peak heatmap
     build_daily_peak_heatmap(country, native, plot_chart=plot_chart)
 
     maxima = yearly_maxima(native if PEAK_ON_NATIVE else native)
@@ -595,7 +595,7 @@ def build_html(country, plot_chart=True):
     p.xaxis.axis_label = "Time"
     apply_figure_style(p, cfg)
 
-    # Zoom opzionale per paese
+    # Optional country zoom
     xr = X_RANGE.get(country)
     if xr:
         x0 = pd.Timestamp(xr[0]).to_pydatetime()
@@ -605,7 +605,7 @@ def build_html(country, plot_chart=True):
     if yr:
         p.y_range = Range1d(start=yr[0], end=yr[1])
 
-    # Linee verticali sui massimi
+    # Vertical peak marker spans
     peak_span_color = cfg.get("visuals", {}).get("colors", {}).get("peak_span", "#b2182b")
     for _, r in maxima.iterrows():
         p.add_layout(Span(location=r["when"].value / 1e6, dimension="height",
@@ -630,15 +630,15 @@ def build_html(country, plot_chart=True):
     out_html = HTML_DIR / f"load_maxima_{country}.html"
     output_file(out_html, title=f"{country} — Load & Peaks")
     save(column(head, row(p, tbl)))
-    print(f"Scritto {out_html}  ({len(maxima)} anni, picco max {maxima['load'].max():.1f} {UNIT})")
+    print(f"Wrote {out_html}  ({len(maxima)} years, max peak {maxima['load'].max():.1f} {UNIT})")
     return maxima, native
 
 
 def export_publication_png(country, s_native, year=2025):
     """
-    Genera due PNG puliti e compatti a 300 DPI per la pubblicazione (griglia 2x3):
-      1. Profilo orario con zoom 2025
-      2. Profilo del picco giornaliero (daily peak) con zoom 2025
+    Generates clean 300 DPI publication PNG figures:
+      1. Hourly load profile for focal year
+      2. Daily peak load profile for focal year
     """
     if s_native is None or s_native.empty:
         return
@@ -889,15 +889,15 @@ def build_seasonal_peak_map(seasonal_info):
 
     map_out = MAPS_DIR / "seasonal_peak_map.html"
     m.save(str(map_out))
-    print(f"Scritta mappa stagionale {map_out}")
+    print(f"Wrote seasonal map {map_out}")
     export_seasonal_peak_map_png(seasonal_info, geo_data)
 
 
 def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
     """
-    Genera:
-      1. Grafico a barre orizzontali statico a 300 DPI con tutti i paesi ordinati per trend.
-      2. Grafico interattivo Bokeh con l'evoluzione annuale del rapporto per ciascun paese.
+    Generates:
+      1. Static 300 DPI horizontal ranking bar chart ordered by slope beta.
+      2. Interactive Bokeh time series chart of annual ratios.
     """
     if df_trends is None or df_trends.empty:
         return
@@ -912,7 +912,7 @@ def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
     labels = [f"{r['name']} ({r['country']}) [{P1_LABEL}: {r['ratio_p1']:.2f} -> {P2_LABEL}: {r['ratio_p2']:.2f}]"
               for _, r in df_trends.iterrows()]
 
-    # --- 1b. Grafici individuali Matplotlib per paese (PNG) ---
+    # --- 1b. Individual Country Trend Charts (PNG) ---
     trends_dict = {r["country"]: r for _, r in df_trends.iterrows()}
     ratio_col = "ratio_peak" if "ratio_peak" in df_ratios.columns else "ratio_q9995"
     for country, grp in df_ratios.groupby("country"):
@@ -926,23 +926,23 @@ def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
         years = grp["year"].to_numpy()
         ratios = grp[ratio_col].to_numpy()
 
-        # Punti annuali
+        # Annual points
         ax_c.plot(years, ratios, marker="o", markersize=5, color="#2b8cbe",
                   linewidth=1.2, label=r"Annual $W_{\rm peak} / S_{\rm peak}$", zorder=3)
 
-        # Retta OLS
+        # OLS regression line
         fit_y = tr["intercept"] + tr["slope_per_year"] * years
         slope_col = "#e31a1c" if tr["slope_per_year"] < 0 else "#1f78b4"
         ax_c.plot(years, fit_y, color=slope_col, linestyle="--", linewidth=1.5,
                   label=f"OLS: {tr['slope_per_year']:+.3f}/yr (R²={tr['r2']:.2f})", zorder=2)
 
-        # Medie di periodo configurate (es. 2015-2019 vs 2021-2026)
+        # Period means
         ax_c.hlines(tr["ratio_p1"], P1_SPAN[0], P1_SPAN[1], colors="#2ca02c", linestyles="-",
                     linewidth=2.2, label=f"{P1_LABEL} avg: {tr['ratio_p1']:.2f}", zorder=4)
         ax_c.hlines(tr["ratio_p2"], P2_SPAN[0], P2_SPAN[1], colors="#756bb1", linestyles="-",
                     linewidth=2.2, label=f"{P2_LABEL} avg: {tr['ratio_p2']:.2f}", zorder=4)
 
-        # Linea di parita' (1.0 = parita' picco inverno / estate)
+        # Parity line (W_peak = S_peak)
         ax_c.axhline(1.0, color="#666666", linestyle=":", linewidth=0.9, alpha=0.8, label="Parity (W = S)")
 
         ax_c.set_title(f"{c_name} ({country}) — Winter/Summer Peak Ratio", fontsize=9.5, fontweight="bold", pad=8)
@@ -952,7 +952,7 @@ def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
         ax_c.tick_params(labelsize=7.5)
         ax_c.grid(True, linestyle="--", alpha=0.45, linewidth=0.5)
 
-        # Box informativo con shift percentuale
+        # Information box
         direction = "Toward Summer" if tr["pct_change"] < 0 else "Toward Winter"
         info_txt = f"Period Δ: {tr['pct_change']:+.1f}%\n({direction})"
         ax_c.text(0.04, 0.06, info_txt, transform=ax_c.transAxes, fontsize=7.5,
@@ -965,7 +965,7 @@ def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
         fig_c.savefig(out_country_png, dpi=300)
         plt.close(fig_c)
 
-    print(f"Scritti grafici individuali ratio trend in {RATIO_PNG_DIR}/")
+    print(f"Wrote individual ratio trend charts to {RATIO_PNG_DIR}/")
     ax.set_yticks(y_pos)
     ax.set_yticklabels(labels, fontsize=8)
     ax.axvline(0, color="#333333", linestyle="--", linewidth=0.8, alpha=0.7)
@@ -978,7 +978,7 @@ def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
     out_png = BASE_OUT_DIR / "winter_summer_ratio_trend_ranking.png"
     fig.savefig(out_png, dpi=300)
     plt.close(fig)
-    print(f"Scritto {out_png}")
+    print(f"Wrote {out_png}")
 
     # --- 2. Interactive Bokeh Timeseries of Ratios ---
     p = figure(title="Winter / Summer Peak Ratio Evolution (Validated Annual Peaks)",
@@ -1011,11 +1011,11 @@ def export_winter_summer_ratio_trend_charts(df_trends, df_ratios):
     out_html = HTML_DIR / "winter_summer_ratio_evolution.html"
     output_file(out_html, title="Winter / Summer Ratio Evolution")
     save(p)
-    print(f"Scritto {out_html}")
+    print(f"Wrote {out_html}")
 
 
 def export_trend_metric_map_png(df_trends, geo_data, col_name, vlim, title, cbar_label, out_path, colors=None):
-    """Esporta una mappa europea di trend percentuale in PNG a 300 DPI."""
+    """Exports a 300 DPI European percentage change map to PNG."""
     if colors is None:
         colors = ["#b2182b", "#f4a582", "#f7f7f7", "#92c5de", "#2166ac"]
     cmap = mcolors.LinearSegmentedColormap.from_list("trend_cmap", colors)
@@ -1024,7 +1024,7 @@ def export_trend_metric_map_png(df_trends, geo_data, col_name, vlim, title, cbar
     trend_dict = {r["country"]: r.to_dict() for _, r in df_trends.iterrows()}
 
     fig, ax = plt.subplots(figsize=(8.5, 7.5), dpi=300)
-    ax.set_facecolor("#e8f0f6")  # Colore del mare
+    ax.set_facecolor("#e8f0f6")  # Sea background
 
     for feature in geo_data.get("features", []):
         props = feature.get("properties", {})
@@ -1070,12 +1070,12 @@ def export_trend_metric_map_png(df_trends, geo_data, col_name, vlim, title, cbar
 
     fig.savefig(out_path, bbox_inches="tight", dpi=300)
     plt.close(fig)
-    print(f"Scritta mappa PNG {out_path}")
+    print(f"Wrote PNG map {out_path}")
 
 
 def build_trend_metric_map(df_trends, geo_data, col_name, p1_col, p2_col, metric_label,
                            title, caption, file_prefix, colors=None, is_ratio=False):
-    """Costruisce mappa Folium e PNG con colormap divergente basata sulla variazione percentuale (%Delta)."""
+    """Builds interactive Folium and static PNG maps with diverging colormap based on percentage shift."""
     if colors is None:
         colors = ["#b2182b", "#f4a582", "#f7f7f7", "#92c5de", "#2166ac"]
 
@@ -1192,14 +1192,14 @@ def build_trend_metric_map(df_trends, geo_data, col_name, p1_col, p2_col, metric
 
     map_out = MAPS_DIR / f"{file_prefix}.html"
     m.save(str(map_out))
-    print(f"Scritta mappa {metric_label} {map_out}")
+    print(f"Wrote map {metric_label} {map_out}")
 
     png_out = MAPS_DIR / f"{file_prefix}.png"
     export_trend_metric_map_png(df_trends, geo_data, col_name, max_abs, title, caption, png_out, colors=colors)
 
 
 def build_ratio_trend_map(df_trends):
-    """Costruisce la mappa coropletica (HTML e PNG) del trend del rapporto Winter/Summer."""
+    """Builds choropleth maps (HTML and PNG) for Winter/Summer ratio trends."""
     geo_data = get_geojson_data()
     if geo_data is None or df_trends is None or df_trends.empty:
         return
@@ -1220,7 +1220,7 @@ def build_ratio_trend_map(df_trends):
 
 
 def build_seasonal_peak_trend_maps(df_trends):
-    """Costruisce le mappe coropletiche (HTML e PNG) per l'evoluzione indipendente dei picchi invernali ed estivi."""
+    """Builds choropleth maps (HTML and PNG) for independent winter and summer peak shifts."""
     geo_data = get_geojson_data()
     if geo_data is None or df_trends is None or df_trends.empty:
         return
@@ -1254,11 +1254,11 @@ def build_seasonal_peak_trend_maps(df_trends):
     )
 
 def main():
-    parser = argparse.ArgumentParser(description="06 — Grafico load con massimi annuali per paese")
+    parser = argparse.ArgumentParser(description="06 — Load chart with annual maxima per country")
     parser.add_argument("--skip-individual", action="store_true",
-                        help="Salta la generazione dei grafici per i singoli paesi (HTML e PNG)")
+                        help="Skip generating individual country charts (HTML and PNG)")
     parser.add_argument("--plot-individual", action="store_true",
-                        help="Forza la generazione dei grafici per i singoli paesi")
+                        help="Force generation of individual country charts")
     args, _ = parser.parse_known_args()
 
     plot_individual = PLOT_INDIVIDUAL
@@ -1274,8 +1274,8 @@ def main():
     seasonal_summary = {}
     all_ratio_records = []
 
-    status_str = "ATTIVA" if plot_individual else "DISATTIVATA (--skip-individual / config)"
-    print(f"Generazione grafici per singoli paesi: {status_str}\n")
+    status_str = "ACTIVE" if plot_individual else "DISABLED (--skip-individual / config)"
+    print(f"Individual country chart generation: {status_str}\n")
 
     for country in COUNTRIES:
         res = build_html(country, plot_chart=plot_individual)
@@ -1323,18 +1323,18 @@ def main():
         df_ratios = pd.DataFrame(all_ratio_records)
         ratios_csv = TABLES_DIR / "winter_summer_peak_ratios.csv"
         df_ratios.to_csv(ratios_csv, index=False)
-        print(f"Scritto {ratios_csv}")
+        print(f"Wrote {ratios_csv}")
 
         df_energy_load_evo = compute_energy_load_evolution(df_ratios)
         if not df_energy_load_evo.empty:
             evo_csv = TABLES_DIR / "yearly_energy_load_evolution.csv"
             df_energy_load_evo.to_csv(evo_csv, index=False)
-            print(f"Scritto {evo_csv}")
+            print(f"Wrote {evo_csv}")
 
         df_trends = compute_ratio_trends(df_ratios)
         trends_csv = TABLES_DIR / "winter_summer_ratio_trends.csv"
         df_trends.to_csv(trends_csv, index=False)
-        print(f"Scritto {trends_csv}")
+        print(f"Wrote {trends_csv}")
 
         export_winter_summer_ratio_trend_charts(df_trends, df_ratios)
         build_ratio_trend_map(df_trends)
@@ -1343,9 +1343,9 @@ def main():
         df_seas = pd.DataFrame.from_dict(seasonal_summary, orient="index")
         df_seas.index.name = "country"
         df_seas.to_csv(TABLES_DIR / "seasonal_peak_classification.csv")
-        print(f"Scritto {TABLES_DIR / 'seasonal_peak_classification.csv'}")
+        print(f"Wrote {TABLES_DIR / 'seasonal_peak_classification.csv'}")
 
-    print("Fatto.")
+    print("Done.")
 
 
 if __name__ == "__main__":

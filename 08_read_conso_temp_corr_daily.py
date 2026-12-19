@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-08 — Carico elettrico di picco giornaliero vs temperatura media giornaliera.
+08 — Daily Peak Load vs. Daily Mean Temperature Analytics & Cartography.
 
-Metodologia:
+Methodology:
   - Load  : entsoe_load/load_{country}_*.parquet
-            Aggregato al massimo giornaliero (Daily Peak Load in GW) nei giorni feriali.
+            Aggregated to weekday daily maximum (Daily Peak Load in GW).
   - Temp  : output_weather_hourly/country_hourly.parquet (mean_weighted)
-            Aggregato alla media giornaliera (Daily Mean Temperature in °C) in ora locale.
+            Aggregated to daily mean (Daily Mean Temperature in °C) in national wall-clock time.
 
-Caratteristiche:
-  - Singola curva per paese (elimina la scomposizione per ora 15h / 19h).
-  - Scansione indipendente 1D delle soglie (heating T <= T_bas, cooling T >= T_haut).
-  - Sensibilita' relativa per carico (Opzione C, %/°C) e per milione di abitanti (GW/°C / M ab).
-  - Confronto periodi (es. 2015-2019 vs 2021-2026) con sensibilita' relativa Opzione C (%/°C).
-  - Mappe Folium su ArcGIS Canvas con scala bloccata sui limiti globali di entrambi i periodi.
+Features:
+  - Single macroscopic curve per country (aggregating all intra-day dynamics to daily peak).
+  - Independent 1D hinge regression threshold scan (heating T <= T_bas, cooling T >= T_haut).
+  - Relative sensitivity normalized by mean load (Option C, %/°C) and per capita (GW/°C / M hab).
+  - Structural era comparison (e.g. 2015-2019 vs 2021-2026).
+  - Interactive Folium choropleths and 300 DPI publication PNG maps with unified scales.
 """
 
 import os
@@ -104,9 +104,9 @@ GEOJSON_FILE = OUT_DIR / cfg["correlation"].get("geojson_file", "europe.geojson"
 
 def thresholds_for(country):
     """
-    Restituisce le soglie per paese con priorita':
-      1. country_thresholds_daily da config.yaml
-      2. country_thresholds (orarie) da config.yaml
+    Returns thresholds per country prioritizing:
+      1. country_thresholds_daily in config.yaml
+      2. country_thresholds (hourly) in config.yaml
       3. default_thresholds_daily / default_thresholds
     """
     if country in THRESHOLDS_DAILY:
@@ -122,7 +122,7 @@ _COUNTRY_POPULATIONS = None
 
 
 def load_country_population(country):
-    """Restituisce la popolazione in milioni leggendo europe_country_populations_2025.csv."""
+    """Returns national population in millions from europe_country_populations_2025.csv."""
     global _COUNTRY_POPULATIONS
     if _COUNTRY_POPULATIONS is None:
         _COUNTRY_POPULATIONS = {}
@@ -137,15 +137,15 @@ def load_country_population(country):
                         if cc and inh:
                             _COUNTRY_POPULATIONS[cc] = float(inh) / 1_000_000
             except Exception as e:
-                print(f"Errore lettura popolazione da {pop_path}: {e}")
+                print(f"Error reading population from {pop_path}: {e}")
         else:
-            print(f"File popolazione {pop_path} non trovato.")
+            print(f"Population file {pop_path} not found.")
     return _COUNTRY_POPULATIONS.get(country)
 
 
-# ------------------------------ caricamento -----------------------------
+# ------------------------------ data ingestion --------------------------
 def load_load_daily_max(country):
-    """Carica la serie del carico, converte in GW, allinea al fuso locale e calcola il massimo giornaliero."""
+    """Loads load series, converts MW to GW, localizes timezone and calculates daily maximum."""
     try:
         hits = sorted(glob(str(LOAD_DIR / LOAD_GLOB.format(country=country))))
         if not hits:
@@ -157,16 +157,16 @@ def load_load_daily_max(country):
         if s.index.tz is None:
             s.index = s.index.tz_localize(tz_country)
         s = s.tz_convert(tz_country)
-        # Massimo picco giornaliero
+        # Daily peak load
         s_daily = s.resample("D").max()
         return s_daily.rename("load")
     except Exception as e:
-        print(f"[{country}] Errore nel caricamento load giornaliero: {e}")
+        print(f"[{country}] Error loading daily load: {e}")
         return None
 
 
 def load_temp_daily_mean(country):
-    """Carica la serie temp oraria pesata, converte al fuso locale e calcola la media giornaliera."""
+    """Loads hourly weighted temp series, localizes to timezone and aggregates to daily mean."""
     if not TEMP_FILE.exists():
         return None
     try:
@@ -176,18 +176,18 @@ def load_temp_daily_mean(country):
         s = temp_all[(country, TEMP_STAT)].copy()
         s.index = pd.to_datetime(s.index)
         tz_country = TZ.get(country, "Europe/Brussels")
-        s = s.tz_localize("UTC").tz_convert(tz_country)          # naive UTC -> locale
-        # Media giornaliera
+        s = s.tz_localize("UTC").tz_convert(tz_country)          # naive UTC -> local timezone
+        # Daily mean
         s_daily = s.resample("D").mean()
         return s_daily.rename("temp")
     except Exception as e:
-        print(f"[{country}] Errore nel caricamento temperature giornaliere: {e}")
+        print(f"[{country}] Error loading daily temperatures: {e}")
         return None
 
 
-# ------------------------------ filtri ----------------------------------
+# ------------------------------ filtering -------------------------------
 def apply_filters_daily(df, country):
-    """Filtra a livello giornaliero: Lun-Ven, no festivi nazionali, no periodo natalizio, no agosto opzionale."""
+    """Applies daily filters: Mon-Fri, excludes public holidays, festive deadband, and optional August."""
     idx = df.index
     local = idx.tz_localize(None) if idx.tz is not None else idx
     yrs = range(int(local.year.min()), int(local.year.max()) + 2)
@@ -209,9 +209,9 @@ def apply_filters_daily(df, country):
     return df[mask]
 
 
-# ------------------------------ regressione -----------------------------
+# ------------------------------ regression models -----------------------
 def fit_segment(sub):
-    """linregress su (temp, load); None se troppo pochi punti."""
+    """Executes linregress on (temp, load); returns None if points < MIN_PTS."""
     if len(sub) < MIN_PTS:
         return None
     return linregress(sub["temp"], sub["load"])
@@ -219,9 +219,9 @@ def fit_segment(sub):
 
 def scan_regime_thresholds(df, regime="heating"):
     """
-    Scansione 1D indipendente tramite regressione a cerniera (hinge model).
-    Valuta il fit su un dominio fisso per evitare che il semplice R^2 di un sottoinsieme
-    selezioni sistematicamente il limite superiore a causa della maggiore varianza di X.
+    Independent 1D hinge regression scan. Evaluates fit over a fixed domain
+    to prevent sample-size variance distortion from systematically picking
+    the extreme threshold.
     """
     records = []
     if regime == "heating":
@@ -236,7 +236,7 @@ def scan_regime_thresholds(df, regime="heating"):
             if n_active < MIN_PTS or np.ptp(x) == 0:
                 continue
             r = linregress(x, y)
-            if r.slope <= 0:  # dLoad/d(tb - T) deve essere positivo
+            if r.slope <= 0:  # dLoad/d(tb - T) must be positive
                 continue
             records.append({
                 "threshold": round(float(tb), 1),
@@ -257,7 +257,7 @@ def scan_regime_thresholds(df, regime="heating"):
             if n_active < MIN_PTS or np.ptp(x) == 0:
                 continue
             r = linregress(x, y)
-            if r.slope <= 0:  # dLoad/dT deve essere positivo
+            if r.slope <= 0:  # dLoad/dT must be positive
                 continue
             records.append({
                 "threshold": round(float(th), 1),
@@ -273,7 +273,7 @@ def scan_regime_thresholds(df, regime="heating"):
 
 
 def scan_thresholds_full(df, country):
-    """Scansione indipendente di T_bas e T_haut con macro-average non pesato (50% heat, 50% cool)."""
+    """Independent scan of T_bas and T_haut with equal-weighted macro average score."""
     heat_df = scan_regime_thresholds(df, regime="heating")
     cool_df = scan_regime_thresholds(df, regime="cooling")
 
@@ -409,13 +409,13 @@ def build_html(df, country, t_bas, t_haut):
     out_html = OUT_DIR / f"temp_vs_conso_{country}_daily_peak.html"
     output_file(out_html, title=f"{country} — Daily Peak Load vs Mean Temp")
     save(column(slider, p, summary))
-    print(f"Scritto {out_html}")
+    print(f"Wrote {out_html}")
     print("   " + " | ".join(lines))
 
 
-# ------------------------------ grafici comparativi ---------------------
+# ------------------------------ cross-country comparisons ---------------
 def plot_cross_country_comparison(sens_df, regime="heating", value_type="load"):
-    """Grafico comparativo europeo (Bokeh HTML e Matplotlib PNG) per regime e metrica (carico o abitanti)."""
+    """European comparative chart (Bokeh HTML and Matplotlib PNG) for regime and metric."""
     sub = sens_df.copy()
     p_names = list(PERIODS.keys())
     p1, p2 = p_names[0], p_names[1] if len(p_names) > 1 else p_names[0]
@@ -461,7 +461,7 @@ def plot_cross_country_comparison(sens_df, regime="heating", value_type="load"):
     out_html = OUT_DIR / f"{file_prefix}.html"
     output_file(out_html, title=f"{title_en} Sensitivity Comparison (Daily)")
     save(p)
-    print(f"Scritto {out_html}")
+    print(f"Wrote {out_html}")
 
     # 2. Matplotlib PNG (300 DPI)
     fig, ax = plt.subplots(figsize=(14, 6), dpi=300)
@@ -498,26 +498,26 @@ def plot_cross_country_comparison(sens_df, regime="heating", value_type="load"):
     fig.tight_layout()
     fig.savefig(out_png, dpi=300)
     plt.close(fig)
-    print(f"Scritto {out_png}")
+    print(f"Wrote {out_png}")
 
 
-# ------------------------------ mappe folium ----------------------------
+# ------------------------------ folium cartography ----------------------
 def download_geojson():
-    """Scarica il GeoJSON europeo se non gia' presente in locale."""
+    """Downloads European GeoJSON boundaries if not already present locally."""
     local_root = Path("europe.geojson")
     if local_root.exists():
         return local_root
     if GEOJSON_FILE.exists():
         return GEOJSON_FILE
-    print(f"Download confini europei da {GEOJSON_URL}...")
+    print(f"Downloading European borders from {GEOJSON_URL}...")
     try:
         req = urllib.request.Request(GEOJSON_URL, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req) as resp, open(GEOJSON_FILE, "wb") as f:
             f.write(resp.read())
-        print(f"GeoJSON salvato in {GEOJSON_FILE}")
+        print(f"GeoJSON saved to {GEOJSON_FILE}")
         return GEOJSON_FILE
     except Exception as e:
-        print(f"Errore download GeoJSON: {e}")
+        print(f"Error downloading GeoJSON: {e}")
         return None
 
 
@@ -530,8 +530,8 @@ CENTROID_OVERRIDES = {
 
 def split_corsica_from_france(geo_data):
     """
-    Separa i poligoni della Corsica dalla feature della Francia (FR)
-    creando una feature GeoJSON dedicata con ISO2='CO'.
+    Separates Corsica polygons from mainland France (FR),
+    generating a dedicated GeoJSON feature with ISO2='CO'.
     """
     fr_feat = None
     for feat in geo_data.get("features", []):
@@ -573,7 +573,7 @@ def split_corsica_from_france(geo_data):
 
 
 def get_feature_centroid(feature):
-    """Calcola il centroide (lat, lon) del poligono principale della feature GeoJSON."""
+    """Computes the centroid (lat, lon) of the primary polygon of a GeoJSON feature."""
     geom = feature.get("geometry", {})
     gtype = geom.get("type")
     coords = geom.get("coordinates", [])
@@ -606,7 +606,7 @@ def get_feature_centroid(feature):
     return best_centroid
 
 def export_map_png(geo_data, val_dict, regime, period, vmin, vmax, colors, out_path, value_type="load"):
-    """Esporta la mappa europea in PNG a 300 DPI usando Matplotlib come in 06_plot_entsoe_load."""
+    """Exports European choropleth map to 300 DPI PNG via Matplotlib."""
     cmap = mcolors.LinearSegmentedColormap.from_list(f"{regime}_cmap", colors)
     norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
     regime_name = "Heating" if regime == "heating" else "Cooling"
@@ -614,7 +614,7 @@ def export_map_png(geo_data, val_dict, regime, period, vmin, vmax, colors, out_p
     unit_label = "%/°C" if value_type == "load" else "GW/°C / M hab"
     fmt_str = ".2f" if value_type == "load" else ".3f"
     fig, ax = plt.subplots(figsize=(8.5, 7.5), dpi=300)
-    ax.set_facecolor("#e8f0f6")  # Colore del mare
+    ax.set_facecolor("#e8f0f6")  # Sea background
 
     for feature in geo_data.get("features", []):
         props = feature.get("properties", {})
@@ -659,14 +659,14 @@ def export_map_png(geo_data, val_dict, regime, period, vmin, vmax, colors, out_p
 
     fig.savefig(out_path, bbox_inches="tight", dpi=300)
     plt.close(fig)
-    print(f"Scritta mappa PNG {out_path}")
+    print(f"Wrote PNG map {out_path}")
 
 
 def build_folium_maps(sens_df, value_type="load"):
     """Generates European choropleth maps (2 periods x heating/cooling) in HTML and PNG."""
     gj_path = download_geojson()
     if gj_path is None or not gj_path.exists():
-        print("Mappe Folium saltate: GeoJSON non disponibile.")
+        print("Folium maps skipped: GeoJSON not available.")
         return
 
     with open(gj_path, "r", encoding="utf-8") as f:
@@ -680,7 +680,7 @@ def build_folium_maps(sens_df, value_type="load"):
     unit_label = "%/°C" if value_type == "load" else "GW/°C / M hab"
     fmt_str = ".2f" if value_type == "load" else ".3f"
 
-    # Limiti globali comuni tra i periodi per rendere confrontabili le mappe
+    # Global locked limits across periods for direct comparability
     limits = {}
     for regime in ["heating", "cooling"]:
         sub_reg = sens_df[sens_df["period"].isin(PERIODS)]
@@ -747,7 +747,7 @@ def build_folium_maps(sens_df, value_type="load"):
                 style_function=make_style_fn(val_dict, colormap),
             ).add_to(m)
 
-            # Etichette numeriche del coefficiente all'interno di ciascun paese
+            # Numeric DivIcon overlay at polygon centroids
             for feature in geo_data.get("features", []):
                 props = feature.get("properties", {})
                 iso2 = props.get("ISO2") or props.get("ISO_A2") or feature.get("id")
@@ -792,14 +792,14 @@ def build_folium_maps(sens_df, value_type="load"):
             prefix_file = "map" if value_type == "load" else "map_hab"
             fname = OUT_DIR / f"{prefix_file}_{regime}_{period.replace('-', '_')}_daily.html"
             m.save(str(fname))
-            print(f"Scritta mappa {fname}")
+            print(f"Wrote map {fname}")
 
             fname_png = OUT_DIR / f"{prefix_file}_{regime}_{period.replace('-', '_')}_daily.png"
             export_map_png(geo_data, val_dict, regime, period, vmin, vmax, colors, fname_png, value_type=value_type)
 
 
 def build_comparison_table(sens_df):
-    """Crea la tabella comparativa period1 vs period2 con pendenza, sensibilita' carico e abitanti."""
+    """Creates comparative data table across periods for slopes and normalized sensitivities."""
     p_names = list(PERIODS.keys())
     if len(p_names) < 2:
         return None
@@ -846,21 +846,21 @@ for country in COUNTRIES:
     try:
         s_load = load_load_daily_max(country)
         if s_load is None:
-            print(f"[{country}] nessun file load in {LOAD_DIR}, salto.")
+            print(f"[{country}] no load files in {LOAD_DIR}, skipping.")
             continue
         s_temp = load_temp_daily_mean(country)
         if s_temp is None:
-            print(f"[{country}] dati temp assenti in {TEMP_FILE}, salto.")
+            print(f"[{country}] temperature data missing in {TEMP_FILE}, skipping.")
             continue
 
         merged = pd.concat([s_load, s_temp], axis=1, sort=True).dropna()
         if merged.empty:
-            print(f"[{country}] intersezione load/temp vuota, salto.")
+            print(f"[{country}] load/temperature intersection empty, skipping.")
             continue
 
         df = apply_filters_daily(merged, country)
         if df.empty:
-            print(f"[{country}] nessun dato dopo filtri giornalieri, salto.")
+            print(f"[{country}] no data after daily filters, skipping.")
             continue
 
         pop_m = load_country_population(country)
@@ -868,7 +868,7 @@ for country in COUNTRIES:
         th_bas_cfg, th_haut_cfg, is_explicit_daily = thresholds_for(country)
         t_bas, t_haut = th_bas_cfg, th_haut_cfg
 
-        # 1. Scanning soglie e grafico scatter giornaliero
+        # 1. Threshold scanning & scatter plot
         if PRINT_SCAN:
             scan_res = scan_thresholds_full(df, country)
             if not scan_res.empty:
@@ -879,13 +879,13 @@ for country in COUNTRIES:
                 if USE_SCANNED or not is_explicit_daily:
                     t_bas, t_haut = scanned_tb, scanned_th
 
-        src_label = "configurata (daily)" if (is_explicit_daily and not USE_SCANNED) else (
-            "scansionata" if (PRINT_SCAN and country in best_thresholds) else "default"
+        src_label = "configured (daily)" if (is_explicit_daily and not USE_SCANNED) else (
+            "scanned" if (PRINT_SCAN and country in best_thresholds) else "default"
         )
-        print(f"[{country}] Soglie operative: t_bas={t_bas}°C, t_haut={t_haut}°C ({src_label})")
+        print(f"[{country}] Operational thresholds: t_bas={t_bas}°C, t_haut={t_haut}°C ({src_label})")
         build_html(df, country, t_bas, t_haut)
 
-        # 2. Sensibilita' per periodo (Opzione C: media del picco giornaliero nel periodo)
+        # 2. Sensitivity per period (Option C normalization by period mean daily peak)
         for p_name, (y_start, y_end) in PERIODS.items():
             p_mask_load = (df.index.year >= y_start) & (df.index.year <= y_end)
             p_load_mean = df.loc[p_mask_load, "load"].mean()
@@ -925,16 +925,16 @@ for country in COUNTRIES:
                 "n_heat": len(heat), "n_cool": len(cool),
             })
     except Exception as e:
-        print(f"[{country}] ERRORE imprevisto durante l'analisi: {e}. Salto al prossimo paese.")
+        print(f"[{country}] UNEXPECTED ERROR during analysis: {e}. Skipping to next country.")
 
 if all_scans:
     try:
         top5_df = pd.concat(all_scans, ignore_index=True)
         top5_csv = OUT_DIR / "thresholds_scan_top5_daily.csv"
         top5_df.to_csv(top5_csv, index=False)
-        print(f"\nScritto {top5_csv}")
+        print(f"\nWrote {top5_csv}")
     except Exception as e:
-        print(f"Errore scrittura {top5_csv}: {e}")
+        print(f"Error writing {top5_csv}: {e}")
 
 if best_thresholds:
     try:
@@ -942,35 +942,35 @@ if best_thresholds:
         with open(yaml_snippet_path, "w", encoding="utf-8") as f:
             f.write("# Daily peak suggested thresholds (for comparison with hourly):\n")
             yaml.dump({"country_thresholds_daily": best_thresholds}, f, default_flow_style=None)
-        print(f"Scritto {yaml_snippet_path}")
+        print(f"Wrote {yaml_snippet_path}")
     except Exception as e:
-        print(f"Errore scrittura {yaml_snippet_path}: {e}")
+        print(f"Error writing {yaml_snippet_path}: {e}")
 
 if sensitivity_records:
     try:
         sens_df = pd.DataFrame(sensitivity_records)
         sens_csv = OUT_DIR / "sensitivity_summary_daily.csv"
         sens_df.to_csv(sens_csv, index=False)
-        print(f"Scritto {sens_csv}")
+        print(f"Wrote {sens_csv}")
 
         comp_df = build_comparison_table(sens_df)
         if comp_df is not None:
             comp_csv = OUT_DIR / "sensitivity_comparison_daily.csv"
             comp_df.to_csv(comp_csv, index=False)
-            print(f"Scritto {comp_csv}")
+            print(f"Wrote {comp_csv}")
 
         plot_cross_country_comparison(sens_df, "heating", value_type="load")
         plot_cross_country_comparison(sens_df, "cooling", value_type="load")
         plot_cross_country_comparison(sens_df, "heating", value_type="hab")
         plot_cross_country_comparison(sens_df, "cooling", value_type="hab")
 
-        # Generazione mappe sia per carico relativo che per milione di abitanti
+        # Build maps for relative load and per-capita metrics
         build_folium_maps(sens_df, value_type="load")
         build_folium_maps(sens_df, value_type="hab")
     except Exception as e:
-        print(f"Errore nella generazione dei report comparativi giornalieri: {e}")
+        print(f"Error generating daily comparative reports: {e}")
 
-print("\nFatto.")
+print("\nDone.")
 
 
 # if __name__ == "__main__":

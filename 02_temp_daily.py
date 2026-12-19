@@ -1,26 +1,26 @@
 """
-Temperatura giornaliera multi-paese — pipeline unico (GIORNALIERO).
+Multi-country daily ambient temperature — unified pipeline (DAILY).
 
-Cicla su 4 paesi (IT, FR, DE, ES). Per ogni capoluogo in cities_{country}.csv:
-  1. trova le N stazioni Meteostat piu' vicine
-  2. scarica tmin/temp/tmax giornaliere (o riusa la cache su disco)
-  3. misura la completezza e tiene la stazione MIGLIORE (completezza piu' alta)
-Poi, su TUTTI i paesi insieme:
-  4. concatena in UN SOLO DataFrame per-citta'
-       colonne MultiIndex (country, station_id, city, stat), stat in {tmin,temp,tmax}
+Iterates over countries in config.yaml. For each capital city in cities_{country}.csv:
+  1. Identifies the N nearest Meteostat weather stations.
+  2. Downloads daily tmin/temp/tmax (or reuses disk cache).
+  3. Measures completeness and selects the BEST station (highest completeness).
+Then, across ALL countries jointly:
+  4. Concatenates into a SINGLE per-city DataFrame
+       MultiIndex columns (country, station_id, city, stat), stat in {tmin, temp, tmax}
        -> parquet
-  5. temperatura di paese giornaliera, SOLO media semplice fra le citta':
-       min  <- media semplice di tmin
-       mean <- media semplice di temp
-       max  <- media semplice di tmax
-       colonne MultiIndex (country, stat) con stat in {min, mean, max} -> parquet
-  6. aggregazioni MENSILE e ANNUALE coerenti col significato:
-       min -> minimo del periodo, mean -> media, max -> massimo   -> parquet
+  5. National daily temperatures, simple arithmetic mean across cities:
+       min  <- mean of tmin
+       mean <- mean of temp
+       max  <- mean of tmax
+       MultiIndex columns (country, stat) with stat in {min, mean, max} -> parquet
+  6. MONTHLY and ANNUAL aggregations preserving physical meaning:
+       min -> period minimum, mean -> period average, max -> period maximum -> parquet
 
-Cache raw: un file per (paese, citta', stazione) scaricata.
-Nome = {country}_{cityname}_{stationID}_{start}_{end}.parquet
-Se il file esiste NON riscarica. Interrompere e rilanciare e' sicuro.
-Cartelle cache/output DISTINTE da quelle orarie.
+Raw cache: one file per downloaded (country, city, station).
+Filename = {country}_{cityname}_{stationID}_{start}_{end}.parquet
+If the file exists, it will not redownload. Interruption-safe.
+Distinct cache/output directories from hourly files.
 """
 
 import os
@@ -59,32 +59,31 @@ RADIUS      = cfg["weather"]["daily"]["radius_meters"]
 FMT         = cfg["paths"].get("storage_format", "parquet")
 
 PARAMS = [ms.Parameter.TEMP, ms.Parameter.TMIN, ms.Parameter.TMAX]
-STATS  = ["tmin", "temp", "tmax"]             # ordine colonne per-citta'
-LABELS = ["min",  "mean", "max"]              # etichette paese corrispondenti
+STATS  = ["tmin", "temp", "tmax"]             # per-city column order
+LABELS = ["min",  "mean", "max"]              # corresponding country labels
 
-# Giorni con troppe poche citta' disponibili sono inaffidabili (es. giugno 2010:
-# solo Aosta con tmin -> media di paese falsata). Il valore di paese di quel
-# giorno viene messo a NaN, cosi' mensile/annuale lo saltano automaticamente.
-# Soglia per-stat e per-giorno. Abbassala se un paese ha poche citta'.
+# Days with too few available cities are unreliable. The country metric for that
+# day is set to NaN so monthly/yearly aggregations skip it automatically.
+# Per-stat and per-day threshold.
 MIN_CITIES = cfg["weather"]["daily"].get("min_cities", 5)
 
 EXT = ".parquet" if FMT == "parquet" else ".pkl"
 CACHE_DIR.mkdir(exist_ok=True)
 OUT_DIR.mkdir(exist_ok=True)
 
-ms.config.block_large_requests = False        # sblocca query lunghe
-FULL = pd.date_range(START, END, freq="D")    # griglia GIORNALIERA di riferimento
+ms.config.block_large_requests = False        # unlock long queries
+FULL = pd.date_range(START, END, freq="D")    # reference DAILY grid
 
 # ----------------------------- utils ------------------------------------
 def slug(s):
-    """Nome file sicuro: tiene lettere accentate/cifre, spazi/slash -> _."""
+    """Safe filename slug: preserves letters/digits, converts spaces/slashes -> _."""
     s = re.sub(r"[\\/\s]+", "_", str(s).strip())
     s = re.sub(r"[^\w.\-]", "", s, flags=re.UNICODE)
     return s
 
 
 def _norm(df):
-    """Indice datetime naive normalizzato a mezzanotte."""
+    """Naive datetime index normalized to midnight."""
     if df is None or df.empty:
         return df
     df = df.copy()
@@ -108,7 +107,7 @@ def _write(df, path):
 
 
 def load_or_download(country, city, sid):
-    """Riusa il file in cache per la stazione se gia' scaricato, altrimenti scarica."""
+    """Reuses cached file for station if already downloaded, otherwise fetches."""
     prefix = f"{country}_{slug(city)}_{sid}_"
     hits = sorted(CACHE_DIR.glob(f"{prefix}*{EXT}"))
     if hits:
@@ -125,7 +124,7 @@ def load_or_download(country, city, sid):
 
 
 def three_cols(df):
-    """DataFrame [tmin, temp, tmax] allineato a FULL (colonne mancanti = NaN)."""
+    """DataFrame [tmin, temp, tmax] aligned to FULL (missing columns = NaN)."""
     out = pd.DataFrame(index=FULL)
     for c in STATS:
         if df is not None and not df.empty and c in df:
@@ -136,7 +135,7 @@ def three_cols(df):
 
 
 def completeness(df):
-    """Media della copertura giornaliera su tmin/temp/tmax presenti."""
+    """Average daily coverage across available tmin/temp/tmax."""
     if df is None or df.empty:
         return 0.0
     cols = [c for c in STATS if c in df]
@@ -146,15 +145,15 @@ def completeness(df):
     return 100 * sum(covs) / len(covs)
 
 
-# ----------------------------- 1-3: scarico e scelta --------------------
-raw_by_country     = {}   # country -> DataFrame colonne (station_id, city, stat)
-daily_by_country   = {}   # country -> DataFrame colonne {min, mean, max}
+# ----------------------------- 1-3: download & selection ----------------
+raw_by_country     = {}   # country -> DataFrame columns (station_id, city, stat)
+daily_by_country   = {}   # country -> DataFrame columns {min, mean, max}
 completeness_rows  = []
 
 for country in COUNTRIES:
     csv_path = CITIES_DIR / CSV_TMPL.format(country=country)
     if not csv_path.exists():
-        print(f"[{country}] {csv_path} mancante, salto paese.")
+        print(f"[{country}] {csv_path} missing, skipping country.")
         continue
 
     with open(csv_path, newline="", encoding="utf-8") as f:
@@ -169,7 +168,7 @@ for country in COUNTRIES:
 
         cand = ms.stations.nearby(ms.Point(lat, lon), radius=RADIUS, limit=N_STATIONS)
         if cand.empty:
-            print(f"[{country}/{city}] nessuna stazione entro {RADIUS/1000:.0f}km, salto.")
+            print(f"[{country}/{city}] no stations within {RADIUS/1000:.0f} km, skipping.")
             continue
 
         best = None   # (sid, compl, frame, dist_km, name)
@@ -185,21 +184,20 @@ for country in COUNTRIES:
         daily_city[(sid, city)] = frame
         chosen[city] = (sid, c, dist_km, name)
         completeness_rows.append((country, city, sid, c, dist_km, name))
-        print(f"[{country}/{city}] SCELGO {sid} ({c:.1f}%)\n")
+        print(f"[{country}/{city}] SELECTED {sid} ({c:.1f}%)\n")
 
     if not daily_city:
-        print(f"[{country}] nessuna citta' valida, salto paese.\n")
+        print(f"[{country}] no valid cities, skipping country.\n")
         continue
 
-    # matrice per-citta' del paese: colonne (station_id, city, stat)
+    # Per-city national matrix: columns (station_id, city, stat)
     temps_c = pd.concat(daily_city, axis=1)
     temps_c.columns = temps_c.columns.set_names(["station_id", "city", "stat"])
     temps_c.index.name = "time"
     raw_by_country[country] = temps_c
 
-    # temperatura di paese: SOLO media semplice fra le citta', per ogni stat.
-    # Scarta i giorni con meno di MIN_CITIES citta' disponibili (per quello stat):
-    # quei giorni diventano NaN e mensile/annuale li ignorano (skipna).
+    # National daily metrics: simple mean across cities per stat.
+    # Discards days with fewer than MIN_CITIES available cities.
     d = {}
     for stat, lab in zip(STATS, LABELS):
         sub = temps_c.xs(stat, level="stat", axis=1)     # colonne (station_id, city)
@@ -208,22 +206,22 @@ for country in COUNTRIES:
     daily_by_country[country] = pd.DataFrame(d)[LABELS]
     daily_by_country[country].index.name = "time"
 
-# ----------------------------- 4: matrice unica per-citta' --------------
+# ----------------------------- 4: unified per-city matrix ---------------
 if not raw_by_country:
-    raise SystemExit("Nessun dato scaricato per nessun paese.")
+    raise SystemExit("No data downloaded for any country.")
 
 all_temps = pd.concat(raw_by_country, axis=1)
 all_temps.columns = all_temps.columns.set_names(["country", "station_id", "city", "stat"])
 all_temps.index.name = "time"
 
-# ----------------------------- 5: temperatura di paese giornaliera ------
+# ----------------------------- 5: national daily metrics ----------------
 all_daily = pd.concat(daily_by_country, axis=1)
 all_daily.columns = all_daily.columns.set_names(["country", "stat"])
 all_daily.index.name = "time"
 
-# ----------------------------- 6: aggregazioni mensile / annuale --------
+# ----------------------------- 6: monthly / annual aggregations ---------
 def agg_period(freq):
-    """Aggrega per periodo: min->min, mean->mean, max->max, per ogni paese."""
+    """Aggregates by period: min->min, mean->mean, max->max for each country."""
     parts = []
     for lab, fn in zip(LABELS, ["min", "mean", "max"]):
         sel = all_daily.xs(lab, level="stat", axis=1)        # colonne = country
@@ -251,8 +249,8 @@ _write(monthly,   OUT_DIR / f"country_monthly{EXT}")
 _write(yearly,    OUT_DIR / f"country_yearly{EXT}")
 completeness_df.to_csv(OUT_DIR / "completeness_daily.csv", index=False)
 
-print("\n=== completezza (stazione scelta per citta') ===")
+print("\n=== Completeness (chosen station per city) ===")
 print(completeness_df.to_string(index=False))
-print("\n=== yearly (min/mean/max per paese) ===")
+print("\n=== Yearly (min/mean/max per country) ===")
 print(yearly.round(2).to_string())
-print("\nFatto. Output in", OUT_DIR.resolve())
+print("\nDone. Output in", OUT_DIR.resolve())

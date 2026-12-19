@@ -1,23 +1,23 @@
 """
-Temperatura oraria multi-paese — pipeline unico.
+Multi-country hourly ambient temperature — unified pipeline.
 
-Cicla sui paesi specificati in config.yaml. Per ogni capoluogo in cities_{country}.csv:
-  1. trova le N stazioni Meteostat piu' vicine
-  2. scarica la temperatura oraria verificando la corrispondenza delle date richieste
-  3. misura la completezza sul periodo START+ e tiene la stazione MIGLIORE
-     (completezza piu' alta fra le candidate)
-Poi, su TUTTI i paesi insieme:
-  4. concatena ogni temperatura in UN SOLO DataFrame
-       colonne MultiIndex (country, station_id, city) -> parquet
-  5. calcola la temperatura di paese oraria in 2 modi, per ogni paese:
-       a) media semplice fra le citta'
-       b) media pesata sulla popolazione regionale ("popolazione_regione")
-     colonne MultiIndex (country, stat) con stat in {mean_simple, mean_weighted}
+Iterates over countries specified in config.yaml. For each capital city in cities_{country}.csv:
+  1. Identifies the N nearest Meteostat weather stations.
+  2. Downloads hourly ambient temperature validating required date bounds.
+  3. Evaluates data completeness over the START+ interval and selects the BEST station
+     (highest completeness percentage among candidates).
+Then, across ALL countries jointly:
+  4. Concatenates temperatures into a SINGLE DataFrame
+       MultiIndex columns (country, station_id, city) -> parquet
+  5. Calculates national hourly temperatures via 2 aggregation methods:
+       a) simple arithmetic mean across cities
+       b) population-weighted mean based on regional population ("popolazione_regione")
+     MultiIndex columns (country, stat) with stat in {mean_simple, mean_weighted}
      -> parquet
 
-Cache raw: un file per (paese, citta', stazione) scaricata.
-Nome = {country}_{cityname}_{stationID}_{start}_{end}.parquet
-Se il file esiste e copre l'intervallo richiesto NON riscarica, altrimenti riscarica.
+Raw cache: one file per downloaded (country, city, station).
+Filename = {country}_{cityname}_{stationID}_{start}_{end}.parquet
+If the file exists and satisfies the requested range, it reuses it without redownloading.
 """
 
 import os
@@ -62,19 +62,19 @@ EXT = ".parquet" if FMT == "parquet" else ".pkl"
 CACHE_DIR.mkdir(exist_ok=True)
 OUT_DIR.mkdir(exist_ok=True)
 
-ms.config.block_large_requests = False        # sblocca query oltre 3 anni
-FULL = pd.date_range(START, END, freq="h")    # griglia oraria di riferimento
+ms.config.block_large_requests = False        # unlock queries spanning > 3 years
+FULL = pd.date_range(START, END, freq="h")    # reference hourly grid
 
 # ----------------------------- utils ------------------------------------
 def slug(s):
-    """Nome file sicuro: tiene lettere accentate/cifre, spazi/slash -> _."""
+    """Safe filename slug: preserves letters/digits, converts spaces/slashes -> _."""
     s = re.sub(r"[\\/\s]+", "_", str(s).strip())
     s = re.sub(r"[^\w.\-]", "", s, flags=re.UNICODE)
     return s
 
 
 def _norm(df):
-    """Indice datetime naive, cosi' l'allineamento con FULL e' pulito."""
+    """Naive datetime index for clean alignment with FULL reference grid."""
     if df is None or df.empty:
         return df
     df = df.copy()
@@ -97,7 +97,7 @@ def _write(df, path):
 
 
 def load_or_download(country, city, sid):
-    """Riusa il file in cache per la stazione se gia' scaricato."""
+    """Reuses cached file for station if already downloaded, otherwise fetches."""
     prefix = f"{country}_{slug(city)}_{sid}_"
     hits = sorted(CACHE_DIR.glob(f"{prefix}*{EXT}"))
     if hits:
@@ -114,28 +114,28 @@ def load_or_download(country, city, sid):
 
 
 def completeness(df, col="temp"):
-    """Percentuale di ore coperte sulla griglia START+ (non sulle righe restituite)."""
+    """Percentage of hours covered on reference START+ grid (not on returned rows)."""
     if df is None or df.empty or col not in df:
         return 0.0
     return 100 * (1 - df[col].reindex(FULL).isna().mean())
 
 
-# ----------------------------- 1-3: scarico e scelta --------------------
-raw_by_country  = {}   # country -> DataFrame colonne (station_id, city)
+# ----------------------------- 1-3: download & selection ----------------
+raw_by_country  = {}   # country -> DataFrame columns (station_id, city)
 means_by_country = {}  # country -> DataFrame {mean_simple, mean_weighted}
-completeness_rows = []  # righe per il report finale
+completeness_rows = []  # rows for final diagnostics report
 
 for country in COUNTRIES:
     csv_path = CITIES_DIR / CSV_TMPL.format(country=country)
     if not csv_path.exists():
-        print(f"[{country}] {csv_path} mancante, salto paese.")
+        print(f"[{country}] {csv_path} missing, skipping country.")
         continue
 
     with open(csv_path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
-    series  = {}    # (station_id, city) -> Series allineata a FULL
-    weights = {}    # city -> popolazione regionale
+    series  = {}    # (station_id, city) -> Series aligned to FULL
+    weights = {}    # city -> regional population
     chosen  = {}    # city -> (sid, completeness, distance_km, station_name)
 
     for r in rows:
@@ -145,7 +145,7 @@ for country in COUNTRIES:
 
         cand = ms.stations.nearby(ms.Point(lat, lon), radius=RADIUS, limit=N_STATIONS)
         if cand.empty:
-            print(f"[{country}/{city}] nessuna stazione entro {RADIUS/1000:.0f}km, salto.")
+            print(f"[{country}/{city}] no stations within {RADIUS/1000:.0f} km, skipping.")
             continue
 
         best = None   # (sid, compl, series, dist_km, name)
@@ -164,21 +164,21 @@ for country in COUNTRIES:
         series[(sid, city)] = s
         chosen[city] = (sid, c, dist_km, name)
         completeness_rows.append((country, city, sid, c, dist_km, name))
-        print(f"[{country}/{city}] SCELGO {sid} ({c:.1f}%)\n")
+        print(f"[{country}/{city}] SELECTED {sid} ({c:.1f}%)\n")
 
     if not series:
-        print(f"[{country}] nessuna citta' valida, salto paese.\n")
+        print(f"[{country}] no valid cities, skipping country.\n")
         continue
 
-    # matrice temperature del paese: colonne (station_id, city)
+    # National temperature matrix: columns (station_id, city)
     temps_c = pd.DataFrame(series)
     temps_c.columns = pd.MultiIndex.from_tuples(temps_c.columns,
                                                 names=["station_id", "city"])
     temps_c.index.name = "time"
 
-    # a) media semplice fra le citta'
-    simple = temps_c.mean(axis=1)                      # skipna di default
-    # b) media pesata sulla popolazione (il peso conta solo dove c'e' dato)
+    # a) simple arithmetic mean across cities
+    simple = temps_c.mean(axis=1)                      # default skipna=True
+    # b) population-weighted mean across cities
     w = pd.Series({(sid, city): weights[city]
                    for (sid, city) in temps_c.columns}).reindex(temps_c.columns)
     num = temps_c.mul(w.values, axis=1).sum(axis=1, min_count=1)
@@ -190,15 +190,15 @@ for country in COUNTRIES:
                                               "mean_weighted": weighted})
     means_by_country[country].index.name = "time"
 
-# ----------------------------- 4: matrice unica -------------------------
+# ----------------------------- 4: unified matrix ------------------------
 if not raw_by_country:
-    raise SystemExit("Nessun dato scaricato per nessun paese.")
+    raise SystemExit("No data downloaded for any country.")
 
 all_temps = pd.concat(raw_by_country, axis=1)
 all_temps.columns = all_temps.columns.set_names(["country", "station_id", "city"])
 all_temps.index.name = "time"
 
-# ----------------------------- 5: temperatura di paese ------------------
+# ----------------------------- 5: country temperature -------------------
 all_means = pd.concat(means_by_country, axis=1)
 all_means.columns = all_means.columns.set_names(["country", "stat"])
 all_means.index.name = "time"
@@ -213,6 +213,6 @@ _write(all_temps, OUT_DIR / f"temps_matrix_hourly{EXT}")
 _write(all_means, OUT_DIR / f"country_hourly{EXT}")
 completeness_df.to_csv(OUT_DIR / "completeness_hourly.csv", index=False)
 
-print("\n=== completezza (stazione scelta per citta') ===")
+print("\n=== Completeness (chosen station per city) ===")
 print(completeness_df.to_string(index=False))
-print("\nFatto. Output in", OUT_DIR.resolve())
+print("\nDone. Output in", OUT_DIR.resolve())

@@ -2,13 +2,13 @@
 """
 05 — ENTSO-E Load Completeness & Date Coverage Checker.
 
-Analizza tutti i file parquet presenti in entsoe_load/ (sia scaricati via API
-da 04_req_entsoe_load.py che convertiti da file esterni CSV/XLSX):
-  1. Rileva la risoluzione temporale (15m, 30m, 60m) anno per anno.
-  2. Calcola la completezza interna (fra dateMin e dateMax del file).
-  3. Calcola la copertura rispetto all'intervallo di studio definito in config.yaml.
-  4. Segnala eventuali giorni mancanti a inizio o fine periodo.
-  5. Salva il report consolidato in 'completeness_load.csv'.
+Analyzes all parquet files present in entsoe_load/ (both fetched via API
+from 04_req_entsoe_load.py and converted from external files):
+  1. Detects temporal resolution (15m, 30m, 60m) year by year.
+  2. Computes internal completeness (between file dateMin and dateMax).
+  3. Computes coverage against the target study interval from config.yaml.
+  4. Flags missing days at boundary periods.
+  5. Exports consolidated report to 'completeness_load.csv'.
 """
 
 import os
@@ -28,7 +28,7 @@ TZ_STR   = cfg["entsoe"].get("tz", "Europe/Brussels")
 
 START_CFG = pd.Timestamp(cfg["entsoe"]["start"], tz=TZ_STR)
 END_CFG   = pd.Timestamp(cfg["entsoe"]["end"], tz=TZ_STR)
-# Limita l'intervallo atteso a oggi per evitare falsi mancanti nel futuro
+# Limit expected interval to today to avoid false missing counts in the future
 TARGET_END   = min(END_CFG, pd.Timestamp.now(tz=TZ_STR))
 TARGET_START = START_CFG
 
@@ -36,7 +36,7 @@ COUNTRIES = cfg["countries"]["default"]
 
 
 def detect_resolution(s_utc):
-    """Determina il passo temporale mediano della serie (15min, 30min, 1h)."""
+    """Determines the median timestep of the series (15min, 30min, 1h)."""
     diffs = s_utc.index.to_series().diff().dropna()
     pos = diffs[diffs > pd.Timedelta(0)]
     if pos.empty:
@@ -50,7 +50,7 @@ def detect_resolution(s_utc):
 
 
 def summarize_resolutions(yearly_res):
-    """Sintetizza l'evoluzione temporale della risoluzione (es. '2015-2020: 1h, 2021-2026: 15min')."""
+    """Summarizes resolution changes over time (e.g. '2015-2020: 1h, 2021-2026: 15min')."""
     if not yearly_res:
         return "N/A"
 
@@ -79,12 +79,12 @@ def summarize_resolutions(yearly_res):
 
 def evaluate_series_completeness(s, t_start, t_end):
     """
-    Calcola:
-      - risoluzione rilevata e transizioni nel tempo (es. 1h -> 15min)
-      - cronologia risoluzione per intervalli di anni
-      - numero totale di timesteps nel file
-      - campioni validi interni vs attesi
-      - campioni validi nello studio range [t_start, t_end] vs attesi
+    Computes:
+      - Detected resolution and historical transitions (e.g. 1h -> 15min)
+      - Resolution history across year spans
+      - Total number of timesteps in file
+      - Valid internal samples vs expected
+      - Valid samples in study range [t_start, t_end] vs expected
     """
     if s is None or s.empty:
         return {
@@ -109,7 +109,7 @@ def evaluate_series_completeness(s, t_start, t_end):
 
     res = detect_resolution(s)
 
-    # Anni di interesse per la risoluzione dinamica
+    # Target years for dynamic resolution
     y_min = min(f_min.year, t_start_utc.year)
     y_max = max(f_max.year, t_end_utc.year)
 
@@ -126,10 +126,10 @@ def evaluate_series_completeness(s, t_start, t_end):
         yearly_counts[yr] = len(sub_y)
         freq = detect_resolution(sub_y) if not sub_y.empty else res
         if not sub_y.empty:
-            # Risoluzione annuale specifica
+            # Specific annual resolution
             yearly_res[yr] = freq
 
-        # 1. Completezza interna al file
+        # 1. File internal completeness
         w_start = max(f_min, yr_start)
         w_end = min(f_max, yr_end)
         if w_start <= w_end:
@@ -137,7 +137,7 @@ def evaluate_series_completeness(s, t_start, t_end):
             int_exp += n_exp
             int_val += min(len(s.loc[w_start:w_end]), n_exp)
 
-        # 2. Completezza sul range di studio da config
+        # 2. Completeness over study range from config
         s_start = max(t_start_utc, yr_start)
         s_end = min(t_end_utc, yr_end)
         if s_start <= s_end:
@@ -170,30 +170,30 @@ def evaluate_series_completeness(s, t_start, t_end):
 
 
 def main():
-    print(f"Target di studio (config.yaml): {TARGET_START.strftime('%Y-%m-%d')} -> {TARGET_END.strftime('%Y-%m-%d')} ({TZ_STR})\n")
+    print(f"Study target (config.yaml): {TARGET_START.strftime('%Y-%m-%d')} -> {TARGET_END.strftime('%Y-%m-%d')} ({TZ_STR})\n")
     rows = []
     study_years = list(range(TARGET_START.year, TARGET_END.year + 1))
 
     for country in COUNTRIES:
         hits = sorted(glob(str(LOAD_DIR / f"load_{country}_*.parquet")))
-        # Esclude i chunk annuali in cache_yearly se glob scendesse per errore
+        # Exclude annual chunks in cache_yearly if glob traversed inadvertently
         hits = [h for h in hits if "cache_yearly" not in h]
 
         if not hits:
             row_dict = {
-                "country": country, "filename": "MANCANTE",
+                "country": country, "filename": "MISSING",
                 "resolution": "N/A", "res_history": "N/A",
                 "total_timesteps": 0,
                 "file_min": None, "file_max": None,
                 "internal_compl_%": 0.0, "study_compl_%": 0.0,
-                "study_samples": 0, "expected_samples": 0, "status": "FILE ASSENTE"
+                "study_samples": 0, "expected_samples": 0, "status": "MISSING FILE"
             }
             for yr in study_years:
                 row_dict[str(yr)] = 0
             rows.append(row_dict)
             continue
 
-        # Consideriamo il file che verra' effettivamente selezionato da 06 e 07 (l'ultimo in ordine alfabetico)
+        # Select file picked by downstream scripts (latest alphabetically)
         target_file = Path(hits[-1])
         try:
             df = pd.read_parquet(target_file)
@@ -201,7 +201,7 @@ def main():
             s = pd.to_numeric(s, errors="coerce")
             metrics = evaluate_series_completeness(s, TARGET_START, TARGET_END)
 
-            status = "OK" if metrics["study_compl_%"] >= 95.0 else ("PARZIALE" if metrics["study_compl_%"] >= 50.0 else "INCOMPLETO")
+            status = "OK" if metrics["study_compl_%"] >= 95.0 else ("PARTIAL" if metrics["study_compl_%"] >= 50.0 else "INCOMPLETE")
             row_dict = {
                 "country": country,
                 "filename": target_file.name,
@@ -226,7 +226,7 @@ def main():
                 "total_timesteps": 0,
                 "file_min": None, "file_max": None,
                 "internal_compl_%": 0.0, "study_compl_%": 0.0,
-                "study_samples": 0, "expected_samples": 0, "status": f"ERRORE: {e}"
+                "study_samples": 0, "expected_samples": 0, "status": f"ERROR: {e}"
             }
             for yr in study_years:
                 row_dict[str(yr)] = 0
@@ -236,19 +236,19 @@ def main():
     out_csv = LOAD_DIR / "completeness_load.csv"
     df_report.to_csv(out_csv, index=False)
 
-    # Matrice timesteps per anno
+    # Annual timesteps matrix
     matrix_cols = ["country"] + [str(y) for y in study_years]
     df_matrix = df_report[matrix_cols]
     out_matrix_csv = LOAD_DIR / "completeness_load_yearly_matrix.csv"
     df_matrix.to_csv(out_matrix_csv, index=False)
 
     summary_cols = ["country", "resolution", "res_history", "total_timesteps", "study_compl_%", "status"]
-    print("=== Completezza Generale ===")
+    print("=== General Completeness ===")
     print(df_report[summary_cols].to_string(index=False))
-    print("\n=== Matrice Timesteps Annuali (Punti Registrati per Anno) ===")
+    print("\n=== Annual Timesteps Matrix (Recorded Points per Year) ===")
     print(df_matrix.to_string(index=False))
-    print(f"\nReport salvato in: {out_csv.resolve()}")
-    print(f"Matrice annuale salvata in: {out_matrix_csv.resolve()}")
+    print(f"\nReport saved to: {out_csv.resolve()}")
+    print(f"Annual matrix saved to: {out_matrix_csv.resolve()}")
 
 
 if __name__ == "__main__":

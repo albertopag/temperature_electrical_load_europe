@@ -1,11 +1,11 @@
 """
-Libreria grafica e loader condiviso per la pipeline multi-paese.
+Graphics library and shared data loader for the multi-country pipeline.
 
-Fornisce:
-  - Caricamento configurazione unificata (config.yaml).
-  - Lettura matrici multi-paese (parquet / pickle / csv).
-  - Applicazione coerente di stili, font e colori alle figure Bokeh.
-  - Generazione di fogli di stile (InlineStyleSheet) per widget e tabelle Bokeh.
+Provides:
+  - Unified configuration loading (config.yaml).
+  - Multi-country matrix reading (parquet / pickle / csv).
+  - Consistent application of styles, typography, and colors to Bokeh figures.
+  - Generation of stylesheets (InlineStyleSheet) for Bokeh widgets and tables.
 """
 
 import calendar
@@ -17,7 +17,7 @@ from bokeh.models import InlineStyleSheet
 
 
 def load_config(config_path="config.yaml"):
-    """Carica il dizionario di configurazione da config.yaml."""
+    """Loads configuration dictionary from config.yaml."""
     p = Path(config_path)
     if not p.exists():
         return {}
@@ -26,8 +26,8 @@ def load_config(config_path="config.yaml"):
 
 
 def read_monthly_matrix(path):
-    """Legge la matrice mensile (parquet / pickle / csv) con indice datetime
-    e colonne MultiIndex (country, stat)."""
+    """Reads monthly matrix (parquet / pickle / csv) with datetime index
+    and MultiIndex columns (country, stat)."""
     path = Path(path)
     suf = path.suffix.lower()
     if suf == ".parquet":
@@ -35,28 +35,28 @@ def read_monthly_matrix(path):
     elif suf in (".pkl", ".pickle"):
         df = pd.read_pickle(path)
     elif suf == ".csv":
-        # CSV: header MultiIndex a 2 righe (country, stat), prima colonna = time
+        # CSV: 2-row MultiIndex header (country, stat), first column = time
         df = pd.read_csv(path, header=[0, 1], index_col=0, parse_dates=[0])
     else:
-        raise ValueError(f"estensione non gestita: {suf}")
+        raise ValueError(f"Unsupported file extension: {suf}")
     df.index = pd.to_datetime(df.index)
     return df
 
 
 def available_countries(df):
-    """Elenco dei paesi (livello 0 delle colonne), ordine di apparizione."""
+    """List of countries (column level 0) in order of appearance."""
     return list(dict.fromkeys(df.columns.get_level_values(0)))
 
 
 def load_month_data(df, country, year_min=None, year_max=None):
-    """Ritorna (DATA, months, (vmin, vmax), (ylo, yhi)) per UN paese.
+    """Returns (DATA, months, (vmin, vmax), (ylo, yhi)) for ONE country.
 
-    df      : matrice mensile gia' letta (read_monthly_matrix)
-    country : chiave del livello 0 delle colonne (es. "IT")
+    df      : pre-loaded monthly matrix (read_monthly_matrix)
+    country : column level 0 key (e.g. "IT")
 
     DATA[str(mese)] = {year:[...], low:[...], mean:[...], high:[...]}
-    vmin/vmax : range delle MEDIE (per la scala colore)
-    ylo/yhi   : min e max assoluti nel periodo (per stripe a tutta altezza)
+    vmin/vmax : range of MEAN values (for dynamic colormap)
+    ylo/yhi   : absolute min and max in period (for full-height stripes)
     """
     sub = df[country].copy()          # colonne (min, mean, max)
     sub["year"] = sub.index.year
@@ -69,7 +69,7 @@ def load_month_data(df, country, year_min=None, year_max=None):
     DATA = {}
     for m in range(1, 13):
         g = sub[sub["month"] == m].sort_values("year")
-        # Rimuove righe con valori mancanti per evitare crash in JavaScript / Bokeh
+        # Remove rows with missing values to avoid crashes in JavaScript / Bokeh
         valid_mask = g["min"].notna() & g["mean"].notna() & g["max"].notna()
         g_valid = g[valid_mask]
         if g_valid.empty:
@@ -96,9 +96,9 @@ def month_options(months):
     return [(str(m), calendar.month_name[m]) for m in months]
 
 
-# ----------------------- Stili e Componenti Bokeh -----------------------
+# ----------------------- Bokeh Styles and Components -----------------------
 def apply_figure_style(fig, cfg):
-    """Applica tipografia, colori sfondo e griglia a una figure Bokeh secondo config.yaml."""
+    """Applies typography, background colors, and grid styling to a Bokeh figure per config.yaml."""
     fonts = cfg.get("visuals", {}).get("fonts", {})
     colors = cfg.get("visuals", {}).get("colors", {})
 
@@ -127,7 +127,7 @@ def apply_figure_style(fig, cfg):
 
 
 def get_table_stylesheet(cfg):
-    """Genera l'InlineStyleSheet per DataTable basato sui font definiti in config.yaml."""
+    """Generates InlineStyleSheet for DataTable based on typography defined in config.yaml."""
     fonts = cfg.get("visuals", {}).get("fonts", {})
     fs_head = fonts.get("table_head", "14px")
     fs_cell = fonts.get("table_cell", "14px")
@@ -138,7 +138,7 @@ def get_table_stylesheet(cfg):
 
 
 def get_widget_stylesheet(cfg, widget_type="select"):
-    """Genera l'InlineStyleSheet per widget Bokeh (Select, RangeSlider, ecc.)."""
+    """Generates InlineStyleSheet for Bokeh widgets (Select, RangeSlider, etc.)."""
     fonts = cfg.get("visuals", {}).get("fonts", {})
     fs = fonts.get(widget_type, "15px")
     return InlineStyleSheet(css=f"""
