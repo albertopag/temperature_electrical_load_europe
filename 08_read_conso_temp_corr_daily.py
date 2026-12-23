@@ -11,7 +11,13 @@ Methodology:
 Features:
   - Single macroscopic curve per country (aggregating all intra-day dynamics to daily peak).
   - Independent 1D hinge regression threshold scan (heating T <= T_bas, cooling T >= T_haut).
-  - Relative sensitivity normalized by mean load (Option C, %/°C) and per capita (GW/°C / M hab).
+  - Full 8-coefficient matrix:
+      1-2. Absolute sensitivity (GW/°C) for heating & cooling (GW per degree, not in %)
+      3-4. Baseload-normalized sensitivity (% of Baseload / °C)
+      5-6. Peak-normalized sensitivity (% of Peak / °C)
+      7-8. Per-capita sensitivity (GW/°C / M hab)
+  - 8 Cross-Country Comparison Bar Plots (Period 1 vs Period 2) in Bokeh HTML & 300 DPI PNG
+  - 16 European Choropleth Maps in Folium HTML & 300 DPI PNG (8 for Period 1, 8 for Period 2)
   - Structural era comparison (e.g. 2015-2019 vs 2021-2026).
   - Interactive Folium choropleths and 300 DPI publication PNG maps with unified scales.
 """
@@ -157,9 +163,11 @@ def load_load_daily_max(country):
         if s.index.tz is None:
             s.index = s.index.tz_localize(tz_country)
         s = s.tz_convert(tz_country)
-        # Daily peak load
+        # Daily peak load, daily average load, and hourly load
         s_daily = s.resample("D").max()
-        return s_daily.rename("load")
+        s_base = s.resample("D").mean()
+        s_hourly = s.resample("h").mean()
+        return pd.DataFrame({"load": s_daily, "baseload": s_base}), s_hourly
     except Exception as e:
         print(f"[{country}] Error loading daily load: {e}")
         return None
@@ -395,11 +403,6 @@ def build_html(df, country, t_bas, t_haut):
             lines.append(f"Cooling {p_name}: insufficient points (n={len(cool)}, T≥{t_haut}°C)")
 
     p.legend.click_policy = "hide"
-
-    p.add_layout(Label(x=10, y=10, x_units="screen", y_units="screen",
-                       text=f"thresholds: t_bas={t_bas}  t_haut={t_haut}",
-                       text_font_size=FS_ONPLOT_LABEL, text_color="#555"))
-
     slider.js_on_change("value", CustomJS(args=dict(source=source),
                                           code="source.change.emit();"))
 
@@ -420,7 +423,31 @@ def plot_cross_country_comparison(sens_df, regime="heating", value_type="load"):
     p_names = list(PERIODS.keys())
     p1, p2 = p_names[0], p_names[1] if len(p_names) > 1 else p_names[0]
 
-    col_rel = f"rel_{regime}" if value_type == "load" else f"rel_hab_{regime}"
+    title_en = "Heating" if regime == "heating" else "Cooling"
+    color1 = "#fc9272" if regime == "heating" else "#74a9cf"
+    color2 = "#b10026" if regime == "heating" else "#045a8d"
+
+    if value_type == "absolute":
+        col_rel = f"slope_{regime}_gw_c"
+        unit_label = "GW/°C"
+        chart_title = f"European Cross-Country Comparison: Absolute {title_en} Slope (GW/°C, Daily Peak)"
+        file_prefix = f"sensitivity_abs_{regime}_comparison_daily"
+    elif value_type in ("load", "peak"):
+        col_rel = f"rel_peak_{regime}" if f"rel_peak_{regime}" in sub.columns else f"rel_{regime}"
+        unit_label = "% of Peak / °C"
+        chart_title = f"European Cross-Country Comparison: {title_en} Sensitivity (% of Peak / °C, Daily Peak)"
+        file_prefix = f"sensitivity_{regime}_comparison_daily"
+    elif value_type == "baseload":
+        col_rel = f"rel_base_{regime}"
+        unit_label = "% of Baseload / °C"
+        chart_title = f"European Cross-Country Comparison: {title_en} Sensitivity (% of Baseload / °C, Daily Peak)"
+        file_prefix = f"sensitivity_base_{regime}_comparison_daily"
+    else:
+        col_rel = f"rel_hab_{regime}"
+        unit_label = "GW/°C / M hab"
+        chart_title = f"European Cross-Country Comparison: {title_en} Sensitivity per Capita (GW/°C / M hab, Daily Peak)"
+        file_prefix = f"sensitivity_hab_{regime}_comparison_daily"
+
     piv = sub.pivot(index="country", columns="period", values=col_rel).fillna(0)
     sort_col = p2 if p2 in piv.columns else p1
     piv = piv.sort_values(sort_col, ascending=False)
@@ -429,19 +456,6 @@ def plot_cross_country_comparison(sens_df, regime="heating", value_type="load"):
     data = {"country": countries_sorted}
     for p in [p1, p2]:
         data[p] = piv[p].values if p in piv.columns else np.zeros(len(countries_sorted))
-
-    title_en = "Heating" if regime == "heating" else "Cooling"
-    color1 = "#fc9272" if regime == "heating" else "#74a9cf"
-    color2 = "#b10026" if regime == "heating" else "#045a8d"
-
-    if value_type == "load":
-        unit_label = "%/°C"
-        chart_title = f"European Cross-Country Comparison: {title_en} Sensitivity (%/°C, Daily Peak)"
-        file_prefix = f"sensitivity_{regime}_comparison_daily"
-    else:
-        unit_label = "GW/°C / M hab"
-        chart_title = f"European Cross-Country Comparison: {title_en} Sensitivity per Capita (GW/°C / M hab, Daily Peak)"
-        file_prefix = f"sensitivity_hab_{regime}_comparison_daily"
 
     # 1. Bokeh HTML
     src = ColumnDataSource(data=data)
@@ -611,8 +625,18 @@ def export_map_png(geo_data, val_dict, regime, period, vmin, vmax, colors, out_p
     norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
     regime_name = "Heating" if regime == "heating" else "Cooling"
 
-    unit_label = "%/°C" if value_type == "load" else "GW/°C / M hab"
-    fmt_str = ".2f" if value_type == "load" else ".3f"
+    if value_type == "absolute":
+        unit_label = "GW/°C"
+        fmt_str = ".2f"
+    elif value_type in ("peak", "load"):
+        unit_label = "% of Peak / °C"
+        fmt_str = ".2f"
+    elif value_type == "baseload":
+        unit_label = "% of Baseload / °C"
+        fmt_str = ".2f"
+    else:
+        unit_label = "GW/°C / M hab"
+        fmt_str = ".3f"
     fig, ax = plt.subplots(figsize=(8.5, 7.5), dpi=300)
     ax.set_facecolor("#e8f0f6")  # Sea background
 
@@ -676,22 +700,39 @@ def build_folium_maps(sens_df, value_type="load"):
     colors_heating = ["#ffffff", "#fdae61", "#f46d43", "#a50026"]
     colors_cooling = ["#ffffff", "#9ecae1", "#4292c6", "#084594"]
 
-    col_prefix = "rel_" if value_type == "load" else "rel_hab_"
-    unit_label = "%/°C" if value_type == "load" else "GW/°C / M hab"
-    fmt_str = ".2f" if value_type == "load" else ".3f"
+    if value_type == "absolute":
+        col_fn = lambda r: f"slope_{r}_gw_c"
+        unit_label = "GW/°C"
+        fmt_str = ".2f"
+        prefix_file = "map_abs"
+    elif value_type in ("load", "peak"):
+        col_fn = lambda r: f"rel_peak_{r}" if f"rel_peak_{r}" in sens_df.columns else f"rel_{r}"
+        unit_label = "% of Peak / °C"
+        fmt_str = ".2f"
+        prefix_file = "map"
+    elif value_type == "baseload":
+        col_fn = lambda r: f"rel_base_{r}"
+        unit_label = "% of Baseload / °C"
+        fmt_str = ".2f"
+        prefix_file = "map_base"
+    else:
+        col_fn = lambda r: f"rel_hab_{r}"
+        unit_label = "GW/°C / M hab"
+        fmt_str = ".3f"
+        prefix_file = "map_hab"
 
     # Global locked limits across periods for direct comparability
     limits = {}
     for regime in ["heating", "cooling"]:
         sub_reg = sens_df[sens_df["period"].isin(PERIODS)]
-        s = pd.to_numeric(sub_reg[f"{col_prefix}{regime}"], errors="coerce").dropna()
+        s = pd.to_numeric(sub_reg[col_fn(regime)], errors="coerce").dropna()
         if s.empty:
             vmin, vmax = 0.0, 1.0
         else:
             vmin = float(s.min())
             vmax = float(s.max())
             if vmin >= vmax:
-                vmax = vmin + (0.5 if value_type == "load" else 0.05)
+                vmax = vmin + (0.5 if value_type in ("absolute", "peak", "load", "baseload") else 0.05)
         limits[regime] = (vmin, vmax)
 
     for period in PERIODS:
@@ -700,7 +741,7 @@ def build_folium_maps(sens_df, value_type="load"):
             if sub.empty:
                 continue
 
-            col_rel = f"{col_prefix}{regime}"
+            col_rel = col_fn(regime)
             regime_name = "Heating" if regime == "heating" else "Cooling"
             vmin, vmax = limits[regime]
 
@@ -789,7 +830,6 @@ def build_folium_maps(sens_df, value_type="load"):
             """)
             m.get_root().html.add_child(legend_css)
 
-            prefix_file = "map" if value_type == "load" else "map_hab"
             fname = OUT_DIR / f"{prefix_file}_{regime}_{period.replace('-', '_')}_daily.html"
             m.save(str(fname))
             print(f"Wrote map {fname}")
@@ -820,14 +860,22 @@ def build_comparison_table(sens_df):
             "country": c,
             "t_bas": tb,
             "t_haut": th,
+            "mean_baseload_gw_period1": r1.get("mean_baseload_gw") if r1 is not None else None,
+            "mean_baseload_gw_period2": r2.get("mean_baseload_gw") if r2 is not None else None,
+            "mean_daily_peak_load_gw_period1": r1.get("mean_daily_peak_load_gw") if r1 is not None else None,
+            "mean_daily_peak_load_gw_period2": r2.get("mean_daily_peak_load_gw") if r2 is not None else None,
             "slope_heating_gw_c_period1": r1.get("slope_heating_gw_c") if r1 is not None else None,
             "slope_heating_gw_c_period2": r2.get("slope_heating_gw_c") if r2 is not None else None,
             "slope_cooling_gw_c_period1": r1.get("slope_cooling_gw_c") if r1 is not None else None,
             "slope_cooling_gw_c_period2": r2.get("slope_cooling_gw_c") if r2 is not None else None,
-            "rel_heating_period1": r1.get("rel_heating") if r1 is not None else None,
-            "rel_heating_period2": r2.get("rel_heating") if r2 is not None else None,
-            "rel_cooling_period1": r1.get("rel_cooling") if r1 is not None else None,
-            "rel_cooling_period2": r2.get("rel_cooling") if r2 is not None else None,
+            "rel_base_heating_period1": r1.get("rel_base_heating") if r1 is not None else None,
+            "rel_base_heating_period2": r2.get("rel_base_heating") if r2 is not None else None,
+            "rel_base_cooling_period1": r1.get("rel_base_cooling") if r1 is not None else None,
+            "rel_base_cooling_period2": r2.get("rel_base_cooling") if r2 is not None else None,
+            "rel_peak_heating_period1": r1.get("rel_peak_heating") if r1 is not None else None,
+            "rel_peak_heating_period2": r2.get("rel_peak_heating") if r2 is not None else None,
+            "rel_peak_cooling_period1": r1.get("rel_peak_cooling") if r1 is not None else None,
+            "rel_peak_cooling_period2": r2.get("rel_peak_cooling") if r2 is not None else None,
             "rel_hab_heating_period1": r1.get("rel_hab_heating") if r1 is not None else None,
             "rel_hab_heating_period2": r2.get("rel_hab_heating") if r2 is not None else None,
             "rel_hab_cooling_period1": r1.get("rel_hab_cooling") if r1 is not None else None,
@@ -844,16 +892,17 @@ sensitivity_records = []
 
 for country in COUNTRIES:
     try:
-        s_load = load_load_daily_max(country)
-        if s_load is None:
+        load_res = load_load_daily_max(country)
+        if load_res is None:
             print(f"[{country}] no load files in {LOAD_DIR}, skipping.")
             continue
+        df_load, s_hourly = load_res
         s_temp = load_temp_daily_mean(country)
         if s_temp is None:
             print(f"[{country}] temperature data missing in {TEMP_FILE}, skipping.")
             continue
 
-        merged = pd.concat([s_load, s_temp], axis=1, sort=True).dropna()
+        merged = pd.concat([df_load, s_temp], axis=1, sort=True).dropna()
         if merged.empty:
             print(f"[{country}] load/temperature intersection empty, skipping.")
             continue
@@ -885,11 +934,13 @@ for country in COUNTRIES:
         print(f"[{country}] Operational thresholds: t_bas={t_bas}°C, t_haut={t_haut}°C ({src_label})")
         build_html(df, country, t_bas, t_haut)
 
-        # 2. Sensitivity per period (Option C normalization by period mean daily peak)
+        # 2. Sensitivity per period (baseload = all-hour mean, peak = working-day mean daily peak)
         for p_name, (y_start, y_end) in PERIODS.items():
+            p_mask_hourly = (s_hourly.index.year >= y_start) & (s_hourly.index.year <= y_end)
+            p_base_mean = float(s_hourly.loc[p_mask_hourly].mean()) if p_mask_hourly.any() else np.nan
             p_mask_load = (df.index.year >= y_start) & (df.index.year <= y_end)
-            p_load_mean = df.loc[p_mask_load, "load"].mean()
-            if pd.isna(p_load_mean) or p_load_mean <= 0:
+            p_peak_mean = float(df.loc[p_mask_load, "load"].mean()) if p_mask_load.any() else np.nan
+            if pd.isna(p_peak_mean) or p_peak_mean <= 0 or pd.isna(p_base_mean) or p_base_mean <= 0:
                 continue
 
             df_p = df[p_mask_load]
@@ -903,21 +954,28 @@ for country in COUNTRIES:
 
             slope_h = abs(r_h.slope) if r_h is not None else np.nan
             slope_c = r_c.slope if r_c is not None else np.nan
-            rel_h = (slope_h / p_load_mean * 100.0) if pd.notna(slope_h) else np.nan
-            rel_c = (slope_c / p_load_mean * 100.0) if pd.notna(slope_c) else np.nan
+            rel_h = (slope_h / p_peak_mean * 100.0) if pd.notna(slope_h) else np.nan
+            rel_c = (slope_c / p_peak_mean * 100.0) if pd.notna(slope_c) else np.nan
+            rel_base_h = (slope_h / p_base_mean * 100.0) if pd.notna(slope_h) else np.nan
+            rel_base_c = (slope_c / p_base_mean * 100.0) if pd.notna(slope_c) else np.nan
             rel_hab_h = (slope_h / pop_m) if (pd.notna(slope_h) and pop_m and pop_m > 0) else np.nan
             rel_hab_c = (slope_c / pop_m) if (pd.notna(slope_c) and pop_m and pop_m > 0) else np.nan
 
             sensitivity_records.append({
                 "country": country,
                 "period": p_name,
-                "mean_daily_peak_load_gw": round(p_load_mean, 3),
+                "mean_daily_peak_load_gw": round(p_peak_mean, 3),
+                "mean_baseload_gw": round(p_base_mean, 3),
                 "pop_million": round(pop_m, 3) if pop_m else None,
                 "t_bas": t_bas, "t_haut": t_haut,
                 "slope_heating_gw_c": round(slope_h, 4) if pd.notna(slope_h) else None,
                 "slope_cooling_gw_c": round(slope_c, 4) if pd.notna(slope_c) else None,
+                "rel_peak_heating": round(rel_h, 3) if pd.notna(rel_h) else None,
+                "rel_peak_cooling": round(rel_c, 3) if pd.notna(rel_c) else None,
                 "rel_heating": round(rel_h, 3) if pd.notna(rel_h) else None,
                 "rel_cooling": round(rel_c, 3) if pd.notna(rel_c) else None,
+                "rel_base_heating": round(rel_base_h, 3) if pd.notna(rel_base_h) else None,
+                "rel_base_cooling": round(rel_base_c, 3) if pd.notna(rel_base_c) else None,
                 "rel_hab_heating": round(rel_hab_h, 4) if pd.notna(rel_hab_h) else None,
                 "rel_hab_cooling": round(rel_hab_c, 4) if pd.notna(rel_hab_c) else None,
                 "r2_heat": round(r_h.rvalue**2, 4) if r_h is not None else None,
@@ -959,13 +1017,19 @@ if sensitivity_records:
             comp_df.to_csv(comp_csv, index=False)
             print(f"Wrote {comp_csv}")
 
+        plot_cross_country_comparison(sens_df, "heating", value_type="absolute")
+        plot_cross_country_comparison(sens_df, "cooling", value_type="absolute")
         plot_cross_country_comparison(sens_df, "heating", value_type="load")
         plot_cross_country_comparison(sens_df, "cooling", value_type="load")
+        plot_cross_country_comparison(sens_df, "heating", value_type="baseload")
+        plot_cross_country_comparison(sens_df, "cooling", value_type="baseload")
         plot_cross_country_comparison(sens_df, "heating", value_type="hab")
         plot_cross_country_comparison(sens_df, "cooling", value_type="hab")
 
-        # Build maps for relative load and per-capita metrics
+        # Build maps for absolute, relative peak load, relative baseload, and per-capita metrics
+        build_folium_maps(sens_df, value_type="absolute")
         build_folium_maps(sens_df, value_type="load")
+        build_folium_maps(sens_df, value_type="baseload")
         build_folium_maps(sens_df, value_type="hab")
     except Exception as e:
         print(f"Error generating daily comparative reports: {e}")

@@ -1,0 +1,10 @@
+*.pkl
+*.parquet
+__pycache__
+*.log
+*.key
+*.enc
+users.json
+*.pem
+*.p7b
+*.der

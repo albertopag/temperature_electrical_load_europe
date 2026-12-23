@@ -16,8 +16,8 @@ paths:
   storage_format: "parquet" # "parquet" or "pickle"
 
 countries:
-  # default: ["CO","AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE","ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IT", "NL", "NO", "PL", "PT", "RO", "RS", "SE", "SK", "BA", "LT", "LU", "LV","ME", "MK", "SI","TR"]
-  default: ["AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE","ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IT", "NL", "NO", "PL", "PT", "RO", "RS", "SE", "SK", "BA", "LT", "LU", "LV","ME", "MK", "SI","TR"]
+  default: ["CO","AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE","ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IT", "NL", "NO", "PL", "PT", "RO", "RS", "SE", "SK", "BA", "LT", "LU", "LV","ME", "MK", "SI","TR"]
+  # default: ["AT", "BE", "BG", "CH", "CZ", "DE", "DK", "EE","ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IT", "NL", "NO", "PL", "PT", "RO", "RS", "SE", "SK", "BA", "LT", "LU", "LV","ME", "MK", "SI","TR"]
   # default: ["CO","FR", "IT"]
   names:
     CO: "Corsica"
@@ -149,7 +149,7 @@ correlation:
   min_points: 15
   drop_august: true
   print_scan: true
-  show_gradients: true
+  show_gradients: false
   default_thresholds: [13.0, 23.0]
 
 country_thresholds_daily:

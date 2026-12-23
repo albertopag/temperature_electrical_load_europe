@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Heating Sensitivity Comparison (Daily)</title>
+    <style>
+      html, body {
+        box-sizing: border-box;
+        display: flow-root;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+    </style>
+<script src="https://cdn.bokeh.org/bokeh/release/bokeh-3.10.0.min.js"></script>
+<script>
+Bokeh.set_log_level("info");
+</script>
+  </head>
+  <body>
+    <div id="e8c15ccd-ed16-48e3-83a9-c6bf22427e8c" data-root-id="p3018" style="display: contents;"></div>
+  
+    <script type="application/json" id="c7499fb2-216d-4339-b5bd-912bc6cab88d">
+      {"a67edde9-df3f-40dd-8789-d38ceaf75521":{"version":"3.10.0","title":"Bokeh Application","config":{"type":"object","name":"DocumentConfig","id":"p3069","attributes":{"notifications":{"type":"object","name":"Notifications","id":"p3070"}}},"roots":[{"type":"object","name":"Figure","id":"p3018","attributes":{"width":980,"height":480,"x_range":{"type":"object","name":"FactorRange","id":"p3017","attributes":{"factors":["FR","GB","ES","IT","DE","TR","NO","SE","NL","PL","PT","GR","FI","BG","BE","AT","CH","CZ","RO","IE","RS","HU","DK","SK","HR","BA","MK","SI","LT","EE","CO","ME","LV","LU"],"range_padding":0.1}},"y_range":{"type":"object","name":"DataRange1d","id":"p3020"},"x_scale":{"type":"object","name":"CategoricalScale","id":"p3028"},"y_scale":{"type":"object","name":"LinearScale","id":"p3029"},"title":{"type":"object","name":"Title","id":"p3021","attributes":{"text":"European Cross-Country Comparison: Absolute Heating Slope (GW/\u00b0C, Daily Peak)","text_font_size":"16pt"}},"renderers":[{"type":"object","name":"GlyphRenderer","id":"p3056","attributes":{"data_source":{"type":"object","name":"ColumnDataSource","id":"p3014","attributes":{"selected":{"type":"object","name":"Selection","id":"p3015","attributes":{"indices":[],"line_indices":[]}},"selection_policy":{"type":"object","name":"UnionRenderers","id":"p3016"},"data":{"type":"map","entries":[["country",["FR","GB","ES","IT","DE","TR","NO","SE","NL","PL","PT","GR","FI","BG","BE","AT","CH","CZ","RO","IE","RS","HU","DK","SK","HR","BA","MK","SI","LT","EE","CO","ME","LV","LU"]],["2015-2019",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAA/wEQAe/+gQTFjzF3AkAjSnuDL0zxPx1aZDvfT+k/nYAmwoan5T+BJsKGp1fePxDpt68D59w/qMZLN4lB4D8AkX77OnDeP9NNYhBYOcw/2PD0SlmGyD9Cz2bV52rLPy1DHOviNso/GXPXEvJBxz95WKg1zTu+P7fRAN4CCcI/1XjpJjEIvD/ByqFFtvO9PzqSy39Iv70/LGUZ4lgXtz9Iv30dOGe0P4BIv30dOLc/qvHSTWIQqD/wp8ZLN4mxP86I0t7gC6M/h6dXyjLEoT+Ens2qz9WWP4C3QILix5g/+MJkqmBUkj+C4seYu5aQP4ts5/up8ZI/sb/snjwslD8H8BZIUPyIP/p+arx0k4g/RiV1ApoIez90+kt1EAEAAA=="},"shape":[34],"dtype":"float64","order":"little"}],["2021-2026",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAA/4tRcPyYfIbJ4ewZEPhgD6Ff2E/krzJbbffcHiwd+9Q+615hV9+Te/Z5Jg3bHZru2Ud93Xmr6+9dexWNup6d2RftY/85/3r7+oK9uEfAH4ni8/Y/gh8vnX3khP37k4ed1mYes8/h/LkgffMh+2O5IAMO2c+aCQIH7TPzP7SeDDlo/zRx4TWT9wfsQaY/Or7DfqaWxNQrnDvs074/Acpssa8WWef+sGqLvaCZzd6gaRvtTd9buLoXrbT/evt6Y7HbEvtD4mrBrIsX2WutFL7gcmOB/Zq1N+LL/OfZP7Nfcn8f3xx7ix+HUlYlTLHvznn+e+XHSfaSLGF8upt67ZdxuamWMnXZt0Vd3vNYpNYeAKw6j/oQAQAA"},"shape":[34],"dtype":"float64","order":"little"}]]}}},"view":{"type":"object","name":"CDSView","id":"p3057","attributes":{"filter":{"type":"object","name":"AllIndices","id":"p3058"}}},"glyph":{"type":"object","name":"VBar","id":"p3053","attributes":{"x":{"type":"field","field":"country","transform":{"type":"object","name":"Dodge","id":"p3052","attributes":{"value":-0.15,"range":{"id":"p3017"}}}},"width":{"type":"value","value":0.28},"top":{"type":"field","field":"2015-2019"},"line_color":{"type":"value","value":"#fc9272"},"fill_color":{"type":"value","value":"#fc9272"},"hatch_color":{"type":"value","value":"#fc9272"}}},"nonselection_glyph":{"type":"object","name":"VBar","id":"p3054","attributes":{"x":{"type":"field","field":"country","transform":{"id":"p3052"}},"width":{"type":"value","value":0.28},"top":{"type":"field","field":"2015-2019"},"line_color":{"type":"value","value":"#fc9272"},"line_alpha":{"type":"value","value":0.1},"fill_color":{"type":"value","value":"#fc9272"},"fill_alpha":{"type":"value","value":0.1},"hatch_color":{"type":"value","value":"#fc9272"},"hatch_alpha":{"type":"value","value":0.1}}},"muted_glyph":{"type":"object","name":"VBar","id":"p3055","attributes":{"x":{"type":"field","field":"country","transform":{"id":"p3052"}},"width":{"type":"value","value":0.28},"top":{"type":"field","field":"2015-2019"},"line_color":{"type":"value","value":"#fc9272"},"line_alpha":{"type":"value","value":0.2},"fill_color":{"type":"value","value":"#fc9272"},"fill_alpha":{"type":"value","value":0.2},"hatch_color":{"type":"value","value":"#fc9272"},"hatch_alpha":{"type":"value","value":0.2}}}}},{"type":"object","name":"GlyphRenderer","id":"p3065","attributes":{"data_source":{"id":"p3014"},"view":{"type":"object","name":"CDSView","id":"p3066","attributes":{"filter":{"type":"object","name":"AllIndices","id":"p3067"}}},"glyph":{"type":"object","name":"VBar","id":"p3062","attributes":{"x":{"type":"field","field":"country","transform":{"type":"object","name":"Dodge","id":"p3061","attributes":{"value":0.15,"range":{"id":"p3017"}}}},"width":{"type":"value","value":0.28},"top":{"type":"field","field":"2021-2026"},"line_color":{"type":"value","value":"#b10026"},"fill_color":{"type":"value","value":"#b10026"},"hatch_color":{"type":"value","value":"#b10026"}}},"nonselection_glyph":{"type":"object","name":"VBar","id":"p3063","attributes":{"x":{"type":"field","field":"country","transform":{"id":"p3061"}},"width":{"type":"value","value":0.28},"top":{"type":"field","field":"2021-2026"},"line_color":{"type":"value","value":"#b10026"},"line_alpha":{"type":"value","value":0.1},"fill_color":{"type":"value","value":"#b10026"},"fill_alpha":{"type":"value","value":0.1},"hatch_color":{"type":"value","value":"#b10026"},"hatch_alpha":{"type":"value","value":0.1}}},"muted_glyph":{"type":"object","name":"VBar","id":"p3064","attributes":{"x":{"type":"field","field":"country","transform":{"id":"p3061"}},"width":{"type":"value","value":0.28},"top":{"type":"field","field":"2021-2026"},"line_color":{"type":"value","value":"#b10026"},"line_alpha":{"type":"value","value":0.2},"fill_color":{"type":"value","value":"#b10026"},"fill_alpha":{"type":"value","value":0.2},"hatch_color":{"type":"value","value":"#b10026"},"hatch_alpha":{"type":"value","value":0.2}}}}}],"toolbar":{"type":"object","name":"Toolbar","id":"p3027","attributes":{"tools":[{"type":"object","name":"PanTool","id":"p3040"},{"type":"object","name":"WheelZoomTool","id":"p3041","attributes":{"renderers":"auto"}},{"type":"object","name":"BoxZoomTool","id":"p3042","attributes":{"dimensions":"both","overlay":{"type":"object","name":"BoxAnnotation","id":"p3043","attributes":{"syncable":false,"line_color":"black","line_alpha":1.0,"line_width":2,"line_dash":[4,4],"fill_color":"lightgrey","fill_alpha":0.5,"level":"overlay","visible":false,"left":{"type":"number","value":"nan"},"right":{"type":"number","value":"nan"},"top":{"type":"number","value":"nan"},"bottom":{"type":"number","value":"nan"},"left_units":"canvas","right_units":"canvas","top_units":"canvas","bottom_units":"canvas","handles":{"type":"object","name":"BoxInteractionHandles","id":"p3049","attributes":{"all":{"type":"object","name":"AreaVisuals","id":"p3048","attributes":{"fill_color":"white","hover_fill_color":"lightgray"}}}}}}}},{"type":"object","name":"ResetTool","id":"p3050"},{"type":"object","name":"SaveTool","id":"p3051"}]}},"left":[{"type":"object","name":"LinearAxis","id":"p3035","attributes":{"ticker":{"type":"object","name":"BasicTicker","id":"p3036","attributes":{"mantissas":[1,2,5]}},"formatter":{"type":"object","name":"BasicTickFormatter","id":"p3037"},"axis_label":"Sensitivity (GW/\u00b0C)","axis_label_text_font_size":"12pt","major_label_policy":{"type":"object","name":"AllLabels","id":"p3038"},"major_label_text_font_size":"11pt"}}],"below":[{"type":"object","name":"CategoricalAxis","id":"p3030","attributes":{"ticker":{"type":"object","name":"CategoricalTicker","id":"p3031"},"formatter":{"type":"object","name":"CategoricalTickFormatter","id":"p3032"},"axis_label_text_font_size":"12pt","major_label_policy":{"type":"object","name":"AllLabels","id":"p3033"},"major_label_text_font_size":"11pt"}}],"center":[{"type":"object","name":"Grid","id":"p3034","attributes":{"axis":{"id":"p3030"},"grid_line_color":"#dcdce4","minor_grid_line_color":"#eeeef3"}},{"type":"object","name":"Grid","id":"p3039","attributes":{"dimension":1,"axis":{"id":"p3035"},"grid_line_color":"#dcdce4","minor_grid_line_color":"#eeeef3"}},{"type":"object","name":"Legend","id":"p3059","attributes":{"title":"Period","items":[{"type":"object","name":"LegendItem","id":"p3060","attributes":{"label":{"type":"value","value":"2015-2019"},"renderers":[{"id":"p3056"}]}},{"type":"object","name":"LegendItem","id":"p3068","attributes":{"label":{"type":"value","value":"2021-2026"},"renderers":[{"id":"p3065"}]}}]}}],"background_fill_color":"#faf9fb"}}]}}
+    </script>
+    <script>
+      (function() {
+        const fn = function() {
+          Bokeh.safely(function() {
+            (function(root) {
+              function embed_document(root) {
+              const docs_json = document.getElementById('c7499fb2-216d-4339-b5bd-912bc6cab88d').textContent;
+              const render_items = [{"docid":"a67edde9-df3f-40dd-8789-d38ceaf75521","roots":{"p3018":"e8c15ccd-ed16-48e3-83a9-c6bf22427e8c"},"root_ids":["p3018"]}];
+              root.Bokeh.embed.embed_items(docs_json, render_items);
+              }
+              if (root.Bokeh !== undefined) {
+                embed_document(root);
+              } else {
+                let attempts = 0;
+                const timer = setInterval(function(root) {
+                  if (root.Bokeh !== undefined) {
+                    clearInterval(timer);
+                    embed_document(root);
+                  } else {
+                    attempts++;
+                    if (attempts > 100) {
+                      clearInterval(timer);
+                      console.log("Bokeh: ERROR: Unable to run BokehJS code because BokehJS library is missing");
+                    }
+                  }
+                }, 10, root)
+              }
+            })(window);
+          });
+        };
+        if (document.readyState != "loading") fn();
+        else document.addEventListener("DOMContentLoaded", fn);
+      })();
+    </script>
+  </body>
+</html>

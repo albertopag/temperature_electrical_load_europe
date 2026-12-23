@@ -24,6 +24,8 @@ This document provides the comprehensive scientific methodology, mathematical fo
                                  03_plot_monthly_lollipop_temp.py ◄┘    │
                                         (output_lollipop/*.html)        │
                                                                         │
+     01_temp_hourly_europe.py ◄─────────────────────────────────────────┘
+          (europe_hourly.parquet)
 [ENTSO-E API]                                                          │
        │                                                                │
        └──► 04_req_entsoe_load.py (merged with 04b)                     │
@@ -221,14 +223,24 @@ This document provides the comprehensive scientific methodology, mathematical fo
      For candidate pairs where $T_{\text{bas}} < T_{\text{haut}}$, equal weight is given to both regimes:
      $$R^2_{\text{combine}} = \frac{R^2_{\text{heat}}(T_{\text{bas}}) + R^2_{\text{cool}}(T_{\text{haut}})}{2}$$
 
-4. **Piecewise Sensitivity & Option C Relative Normalization**:
-   For each historical period $P$ (e.g., 2015–2019, 2021–2026):
-   - **Absolute Sensitivities**:
-     $$\text{Slope}_{\text{heat}} = |\beta_h| \quad [\text{GW}/^\circ\text{C}] \quad (T \le T_{\text{bas}}), \qquad \text{Slope}_{\text{cool}} = \beta_c \quad [\text{GW}/^\circ\text{C}] \quad (T \ge T_{\text{haut}})$$
-   - **Option C Relative Sensitivity (%/°C)**:
-     Normalized by the mean daily peak demand across all valid filtered days of period $P$:
-     $$\overline{L}_{\text{period}} = \frac{1}{|D_P|} \sum_{d \in D_P} L_{\text{daily\_peak}}(d) \quad [\text{GW}]$$
-     $$\text{RelSens}_{\text{heat}} = \frac{|\beta_h|}{\overline{L}_{\text{period}}} \times 100 \quad [\% / ^\circ\text{C}], \qquad \text{RelSens}_{\text{cool}} = \frac{\beta_c}{\overline{L}_{\text{period}}} \times 100 \quad [\% / ^\circ\text{C}]$$
+4. **Period Normalization & The 8 Coefficients**:
+   For each historical period $P$ (e.g. $P_1 = \text{2015–2019}$, $P_2 = \text{2021–2026}$), the pipeline evaluates:
+   - **Period Mean Baseload Load**:
+     $$\overline{L}_{\text{baseload}, P} = \frac{1}{|H_P|} \sum_{t \in H_P} L_{\text{hourly}}(t) \quad [\text{GW}]$$
+   - **Period Mean Daily Peak Load**:
+     $$\overline{L}_{\text{peak}, P} = \frac{1}{|D_P|} \sum_{d \in D_P} L_{\text{daily\_peak}}(d) \quad [\text{GW}]$$
+   - **Coefficients 1 & 2: Absolute Sensitivity ($\text{GW}/^\circ\text{C}$)** (un-normalized):
+     $$\text{Slope}_{\text{heat}} = |\beta_h| \quad [\text{GW}/^\circ\text{C}], \qquad \text{Slope}_{\text{cool}} = \beta_c \quad [\text{GW}/^\circ\text{C}]$$
+   - **Coefficients 3 & 4: Baseload-Normalized Sensitivity ($\% \text{ of Baseload}/^\circ\text{C}$)**:
+     $$\text{RelBase}_{\text{heat}} = \frac{|\beta_h|}{\overline{L}_{\text{baseload}, P}} \times 100, \qquad \text{RelBase}_{\text{cool}} = \frac{\beta_c}{\overline{L}_{\text{baseload}, P}} \times 100 \quad [\% \text{ of Baseload}/^\circ\text{C}]$$
+   - **Coefficients 5 & 6: Peak-Normalized Sensitivity ($\% \text{ of Peak}/^\circ\text{C}$)**:
+     $$\text{RelPeak}_{\text{heat}} = \frac{|\beta_h|}{\overline{L}_{\text{peak}, P}} \times 100, \qquad \text{RelPeak}_{\text{cool}} = \frac{\beta_c}{\overline{L}_{\text{peak}, P}} \times 100 \quad [\% \text{ of Peak}/^\circ\text{C}]$$
+   - **Coefficients 7 & 8: Per-Capita Sensitivity ($\text{GW}/^\circ\text{C} / \text{M hab}$)**:
+     $$\text{RelHab}_{\text{heat}} = \frac{|\beta_h|}{N_{\text{pop}}}, \qquad \text{RelHab}_{\text{cool}} = \frac{\beta_c}{N_{\text{pop}}} \quad [\text{GW}/^\circ\text{C} / \text{M hab}]$$
+
+5. **Generated Visualizations**:
+   - **8 Comparison Bar Plots (P1 vs P2)**: Bokeh HTML and 300 DPI PNG (4 for heating, 4 for cooling).
+   - **16 European Choropleth Maps**: Folium HTML and 300 DPI PNG (8 for Period 1, 8 for Period 2).
 
 5. **Cartography with Polygon Centroids & Label Overlays**:
    - Rendered on ArcGIS World Light Gray canvas with global scale limits $[v_{\min}, v_{\max}]$ locked across periods.
@@ -361,3 +373,11 @@ correlation:
    - *Solution*: Combine them with command-line flags or configuration flags (`zoom_year: 2025`, `unit: "GW"` or `"MW"`).
 5. **Future Calculations & Publication Steps Tracking**:
    - *Placeholder*: Add user-specified additions (e.g., Degree Days calculations, cooling/heating degree day normalization, Eurostat demographic updating) in this tracking document.
+
+### Script: `01_temp_hourly_europe.py`
+- **Objective**: Computes the consolidated hourly European ambient temperature weighted across all active countries using their regional/national population weights.
+- **Outputs**: `output_weather_hourly/europe_hourly.parquet` and `output_weather_hourly/europe_hourly.csv`.
+
+### Script: `08_read_conso_temp_corr_daily_europe.py`
+- **Objective**: Synchronously sums all national load series into a single European total load, extracts the daily peak load (GW), correlates it against the European weighted daily mean temperature, and determines the absolute heating and cooling sensitivities (GW/°C) using fixed temperature thresholds ($T_{\text{bas}} = 15.0^\circ\text{C}$, $T_{\text{haut}} = 20.0^\circ\text{C}$).
+- **Outputs**: `output_reports/temp_vs_conso_europe_daily_peak.html` and `output_reports/temp_vs_conso_europe_daily_peak.png` (300 DPI).
